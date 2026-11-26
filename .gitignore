@@ -1,0 +1,39 @@
+# Operating System Files
+.DS_Store
+Thumbs.db
+
+# Node.js / Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+.npm
+.eslintcache
+frontend/node_modules/
+frontend/dist/
+
+# .NET / Backend
+bin/
+obj/
+*.user
+*.userosscache
+*.suo
+*.userprefs
+appsettings.Production.json
+backend/**/bin/
+backend/**/obj/
+backend/.vs/
+
+# Docker & Databases
+postgres_data/
+*.log
+
+# Environment variables
+.env
+*.env.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

@@ -1,0 +1,87 @@
+using AgileTalent360.WebApi.Data;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Configuración de Logging
+builder.Logging.ClearProviders();
+builder.Logging.AddConsole();
+
+// Configuración de Entity Framework Core con PostgreSQL
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
+    ?? "Host=db;Port=5432;Database=agile_talent_360_db;Username=agile_admin;Password=CambiarEstePasswordSeguro123!";
+
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+{
+    options.UseNpgsql(connectionString);
+});
+
+// Configuración de CORS
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAgileTalentClients", policy =>
+    {
+        policy.WithOrigins(
+                "http://localhost:3000",
+                "http://localhost:5173",
+                "http://127.0.0.1:3000",
+                "http://127.0.0.1:5173")
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
+
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+    {
+        Title = "Agile Talent 360 API",
+        Version = "v1",
+        Description = "API Empresarial de Gestión de Talento, CRM, Reclutamiento y ERP Ligero para Agile Talent Partner S.A. (Costa Rica).",
+        Contact = new Microsoft.OpenApi.Models.OpenApiContact
+        {
+            Name = "Agile Talent Partner S.A.",
+            Url = new Uri("https://agiletalentpartner.cr")
+        }
+    });
+});
+
+var app = builder.Build();
+
+// Aplicar inicialización de la Base de Datos
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    var logger = services.GetRequiredService<ILogger<Program>>();
+    try
+    {
+        var dbContext = services.GetRequiredService<ApplicationDbContext>();
+        await DbInitializer.InitializeAsync(dbContext, logger);
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Ocurrió un error al ejecutar la inicialización de la base de datos.");
+    }
+}
+
+// Configuración del pipeline HTTP
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Agile Talent 360 API v1");
+        c.RoutePrefix = "swagger";
+    });
+}
+
+app.UseCors("AllowAgileTalentClients");
+
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();

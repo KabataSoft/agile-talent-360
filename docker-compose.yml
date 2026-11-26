@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  # Base de Datos Relacional PostgreSQL 16 con volumen persistente
+  db:
+    image: postgres:16-alpine
+    container_name: agile_talent_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-agile_talent_360_db}
+      POSTGRES_USER: ${POSTGRES_USER:-agile_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CambiarEstePasswordSeguro123!}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agile_admin} -d ${POSTGRES_DB:-agile_talent_360_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - agile_network
+
+  # Backend ASP.NET Core Web API 8.0
+  backend:
+    build:
+      context: ./backend
+      dockerfile: src/AgileTalent360.WebApi/Dockerfile
+    container_name: agile_talent_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_URLS: http://+:5000
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=${POSTGRES_DB:-agile_talent_360_db};Username=${POSTGRES_USER:-agile_admin};Password=${POSTGRES_PASSWORD:-CambiarEstePasswordSeguro123!}
+    ports:
+      - "${API_PORT:-5000}:5000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - agile_network
+
+  # Frontend React 18 + TypeScript + Vite + Tailwind CSS (Servido mediante Nginx en producción)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: agile_talent_web
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    networks:
+      - agile_network
+
+volumes:
+  postgres_data:
+    name: agile_talent_postgres_data
+
+networks:
+  agile_network:
+    name: agile_talent_network
+    driver: bridge
