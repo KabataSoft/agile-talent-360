@@ -17,6 +17,27 @@ export interface NavItem {
   isImplementedInPhase1: boolean;
 }
 
+export interface MetricSummary {
+  id: string;
+  label: string;
+  value: string | number;
+  change?: string;
+  isPositive?: boolean;
+  category: string;
+  subtext: string;
+  isSynthetic: boolean;
+}
+
+export interface SyntheticCandidate {
+  id: string;
+  nombre: string;
+  rol: string;
+  pais: string;
+  estado: 'En Evaluación' | 'Entrevista Técnica' | 'Oferta Presentada' | 'Contratado';
+  salarioEsperado: string;
+  compatibilidad: number;
+}
+
 export interface MetricCardData {
   id: string;
   title: string;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ModuleId } from '../../types/navigation';
+import { ModuleId } from '../types/navigation';
 
 interface DashboardPageProps {
   onNavigateToModule: (module: ModuleId) => void;
