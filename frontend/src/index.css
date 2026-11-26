@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    @apply bg-[#F8FAFC] text-slate-800 antialiased;
+    @apply bg-[#F0F2FA] text-slate-800 antialiased overflow-x-hidden;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   }
 }
@@ -29,4 +29,124 @@
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+}
+
+/* ==========================================================================
+   ANIMACIONES FLUIDAS PARA ONDAS Y RESPLANDOR AMBIENTAL (CABECERA Y SIDEBAR)
+   ========================================================================== */
+
+@keyframes wave-float-primary {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-24px, 8px, 0) scale(1.02);
+  }
+}
+
+@keyframes wave-float-secondary {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(20px, -6px, 0) scale(1.03);
+  }
+}
+
+@keyframes wave-float-tertiary {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-15px, -8px, 0) scale(0.99);
+  }
+}
+
+@keyframes ambient-pulse-violet {
+  0%, 100% {
+    opacity: 0.22;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes ambient-pulse-blue {
+  0%, 100% {
+    opacity: 0.18;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.38;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes sidebar-wave-primary {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(10px, -12px, 0) rotate(2deg);
+  }
+}
+
+@keyframes sidebar-wave-secondary {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-8px, 6px, 0) rotate(-1.8deg);
+  }
+}
+
+.animate-wave-primary {
+  animation: wave-float-primary 16s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-wave-secondary {
+  animation: wave-float-secondary 20s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-wave-tertiary {
+  animation: wave-float-tertiary 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-ambient-violet {
+  animation: ambient-pulse-violet 14s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+.animate-ambient-blue {
+  animation: ambient-pulse-blue 18s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+.animate-sidebar-primary {
+  animation: sidebar-wave-primary 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-sidebar-secondary {
+  animation: sidebar-wave-secondary 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Soporte para preferencias de movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  .animate-wave-primary,
+  .animate-wave-secondary,
+  .animate-wave-tertiary,
+  .animate-ambient-violet,
+  .animate-ambient-blue,
+  .animate-sidebar-primary,
+  .animate-sidebar-secondary {
+    animation: none !important;
+    transform: none !important;
+  }
 }

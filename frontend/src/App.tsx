@@ -56,6 +56,66 @@ export const App: React.FC = () => {
         );
       case 'talento':
         return <RecruitmentPage />;
+      case 'talento-vacantes':
+        return (
+          <EmptyModuleState
+            title="Gestión de Vacantes"
+            phase="Fase 2"
+            description="Administración de posiciones abiertas, perfiles de puesto, bandas salariales y requerimientos técnicos en Costa Rica."
+            plannedFeatures={[
+              'Creación y publicación de ofertas de empleo.',
+              'Definición de habilidades clave y nivel de inglés requerido.',
+              'Asignación de reclutador responsable por vacante.',
+              'Control de estados: Borrador, Publicada, En Entrevistas, Cubierta.'
+            ]}
+            dbEntities={['job_positions', 'job_categories', 'skill_tags']}
+          />
+        );
+      case 'talento-candidatos':
+        return (
+          <EmptyModuleState
+            title="Base Central de Candidatos"
+            phase="Fase 2"
+            description="Repositorio de talento humano con búsqueda por competencias, experiencia profesional e historial de postulaciones."
+            plannedFeatures={[
+              'Búsqueda avanzada por tecnologías y stack técnico.',
+              'Historial de postulaciones y evaluaciones previas.',
+              'Pretensiones salariales y disponibilidad inmediata.',
+              'Adjuntos de currículum vítae y perfiles profesionales.'
+            ]}
+            dbEntities={['candidates', 'candidate_profiles', 'resumes']}
+          />
+        );
+      case 'talento-entrevistas':
+        return (
+          <EmptyModuleState
+            title="Coordinación de Entrevistas"
+            phase="Fase 2"
+            description="Programación de sesiones de screening, entrevistas técnicas con líderes y rondas con clientes contratantes."
+            plannedFeatures={[
+              'Agenda sincronizada de entrevistas por evaluador.',
+              'Formularios estructurados de retroalimentación y puntuación.',
+              'Notificaciones automáticas a candidatos y entrevistadores.',
+              'Registro de grabación de feedback y recomendaciones.'
+            ]}
+            dbEntities={['interviews', 'interview_feedbacks', 'evaluation_rubrics']}
+          />
+        );
+      case 'talento-seguimiento':
+        return (
+          <EmptyModuleState
+            title="Seguimiento de Procesos de Selección"
+            phase="Fase 2"
+            description="Trazabilidad punta a punta de los candidatos en cada etapa del embudo de contratación."
+            plannedFeatures={[
+              'Tablero visual de seguimiento por candidato y cliente.',
+              'Alertas de tiempo de respuesta (SLA de terna final).',
+              'Comentarios internos y notas del equipo de reclutamiento.',
+              'Historial de cambios de estado del postulante.'
+            ]}
+            dbEntities={['job_applications', 'application_status_history', 'candidate_notes']}
+          />
+        );
       case 'servicios':
         return (
           <EmptyModuleState
@@ -73,6 +133,66 @@ export const App: React.FC = () => {
         );
       case 'erp':
         return <ErpPage />;
+      case 'erp-servicios':
+        return (
+          <EmptyModuleState
+            title="Servicios Contratados (ERP)"
+            phase="Fase 3"
+            description="Registro y seguimiento de servicios activos contratados por clientes corporativos de Agile Talent Partner S.A."
+            plannedFeatures={[
+              'Órdenes de servicio y fechas de vigencia.',
+              'Condiciones comerciales acordadas (% de fee o tarifa fija).',
+              'Garantías de reposición y estados de entrega.',
+              'Asociación con vacantes y contratos vigentes.'
+            ]}
+            dbEntities={['contracted_services', 'service_orders', 'warranty_terms']}
+          />
+        );
+      case 'erp-ingresos':
+        return (
+          <EmptyModuleState
+            title="Control de Ingresos por Colocación"
+            phase="Fase 3"
+            description="Administración de comisiones de colocación, facturación a clientes y proyecciones de cobro."
+            plannedFeatures={[
+              'Registro de colocaciones confirmadas y emisión de cobro.',
+              'Control de estados: Pendiente, Facturado, Cobrado.',
+              'Monedas múltiples (USD y Colones costarricenses CRC).',
+              'Informes de ingresos mensuales vs. presupuesto.'
+            ]}
+            dbEntities={['placement_invoices', 'income_ledger', 'payment_receipts']}
+          />
+        );
+      case 'erp-gastos':
+        return (
+          <EmptyModuleState
+            title="Control de Gastos Operativos"
+            phase="Fase 3"
+            description="Seguimiento de egresos operativos, plataformas de reclutamiento, pruebas psicométricas y comisiones de equipo."
+            plannedFeatures={[
+              'Registro de costos directos asociados a cada proceso de selección.',
+              'Comisiones devengadas por los consultores de atracción de talento.',
+              'Gastos generales de operación y licencias tecnológicas.',
+              'Clasificación contable y comprobantes digitales.'
+            ]}
+            dbEntities={['operating_expenses', 'consultant_commissions', 'expense_categories']}
+          />
+        );
+      case 'erp-rentabilidad':
+        return (
+          <EmptyModuleState
+            title="Rentabilidad por Cliente y Servicio"
+            phase="Fase 3"
+            description="Análisis financiero integral de margen bruto y neto por cuenta empresarial y por tipo de servicio prestado."
+            plannedFeatures={[
+              'Margen de contribución por cliente corporativo.',
+              'Rentabilidad neta por proceso de selección cubierto.',
+              'Comparativa de rentabilidad por industria (Fintech, Médica, Servicios).',
+              'Gráficos de dispersión de costo vs. ingreso por colocación.'
+            ]}
+            dbEntities={['profitability_snapshots', 'client_margin_reports', 'financial_kpis']}
+          />
+        );
       case 'reportes':
         return (
           <EmptyModuleState

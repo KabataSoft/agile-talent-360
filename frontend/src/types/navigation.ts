@@ -3,16 +3,32 @@ export type ModuleId =
   | 'crm' 
   | 'oportunidades'
   | 'talento' 
+  | 'talento-vacantes'
+  | 'talento-candidatos'
+  | 'talento-entrevistas'
+  | 'talento-seguimiento'
   | 'servicios'
   | 'erp' 
+  | 'erp-servicios'
+  | 'erp-ingresos'
+  | 'erp-gastos'
+  | 'erp-rentabilidad'
   | 'reportes'
   | 'auditoria';
+
+export interface SubNavItem {
+  id: ModuleId;
+  label: string;
+  phase: string;
+  statusText?: string;
+}
 
 export interface NavItem {
   id: ModuleId;
   label: string;
   icon: string;
   hasSubmenu?: boolean;
+  subItems?: SubNavItem[];
   phase: string;
   isImplementedInPhase1: boolean;
 }

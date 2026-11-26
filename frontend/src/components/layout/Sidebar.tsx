@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ModuleId, NavItem } from '../../types/navigation';
 
 interface SidebarProps {
@@ -37,6 +37,12 @@ export const navItems: NavItem[] = [
     hasSubmenu: true,
     phase: 'Fase 2',
     isImplementedInPhase1: false,
+    subItems: [
+      { id: 'talento-vacantes', label: 'Vacantes', phase: 'Fase 2', statusText: 'En desarrollo' },
+      { id: 'talento-candidatos', label: 'Candidatos', phase: 'Fase 2', statusText: 'En desarrollo' },
+      { id: 'talento-entrevistas', label: 'Entrevistas', phase: 'Fase 2', statusText: 'En desarrollo' },
+      { id: 'talento-seguimiento', label: 'Seguimiento', phase: 'Fase 2', statusText: 'En desarrollo' },
+    ],
   },
   {
     id: 'servicios',
@@ -52,6 +58,12 @@ export const navItems: NavItem[] = [
     hasSubmenu: true,
     phase: 'Fase 3',
     isImplementedInPhase1: false,
+    subItems: [
+      { id: 'erp-servicios', label: 'Servicios contratados', phase: 'Fase 3', statusText: 'En desarrollo' },
+      { id: 'erp-ingresos', label: 'Ingresos', phase: 'Fase 3', statusText: 'En desarrollo' },
+      { id: 'erp-gastos', label: 'Gastos', phase: 'Fase 3', statusText: 'En desarrollo' },
+      { id: 'erp-rentabilidad', label: 'Rentabilidad', phase: 'Fase 3', statusText: 'En desarrollo' },
+    ],
   },
   {
     id: 'reportes',
@@ -143,36 +155,131 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isOpenMobile,
   onCloseMobile,
 }) => {
+  // Estado para controlar qué submenús están expandidos
+  const [expandedSubmenus, setExpandedSubmenus] = useState<Record<string, boolean>>({
+    talento: false,
+    erp: false,
+  });
+
+  // Auto-expandir el menú padre si se está navegando en uno de sus hijos
+  useEffect(() => {
+    if (currentModule.startsWith('talento')) {
+      setExpandedSubmenus((prev) => ({ ...prev, talento: true }));
+    } else if (currentModule.startsWith('erp')) {
+      setExpandedSubmenus((prev) => ({ ...prev, erp: true }));
+    }
+  }, [currentModule]);
+
+  const toggleSubmenu = (parentId: string) => {
+    setExpandedSubmenus((prev) => ({
+      ...prev,
+      [parentId]: !prev[parentId],
+    }));
+  };
+
+  const handleItemClick = (item: NavItem) => {
+    if (item.hasSubmenu) {
+      // Abre o cierra el submenú y navega a la sección principal si no estaba activa
+      toggleSubmenu(item.id);
+      onSelectModule(item.id);
+    } else {
+      onSelectModule(item.id);
+      onCloseMobile();
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent, item: NavItem) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleItemClick(item);
+    }
+  };
+
   return (
     <>
       {/* Overlay para móviles */}
       {isOpenMobile && (
         <div
           onClick={onCloseMobile}
-          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden transition-opacity"
         />
       )}
 
-      {/* Sidebar Azul Noche Muy Oscuro (#0B0C1E / #080918) */}
+      {/* Sidebar Principal (Azul Noche #090A1A) */}
       <aside
         className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#090A1A] border-r border-[#161834] flex flex-col justify-between transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
           isOpenMobile ? 'translate-x-0' : '-translate-x-full'
         } relative overflow-hidden`}
       >
-        {/* Resplandor y ondas luminosas en la parte inferior del Sidebar (Fiel a la imagen) */}
-        <div className="absolute -bottom-10 -left-10 w-56 h-64 pointer-events-none opacity-40 z-0">
-          <svg viewBox="0 0 200 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
-            <path d="M-40 220C20 180 60 120 40 40C30 0 100 -20 140 10" stroke="#8B5CF6" strokeWidth="24" strokeOpacity="0.4" filter="blur(16px)" />
-            <path d="M-20 230C40 200 80 140 70 70C60 20 120 0 160 20" stroke="#38BDF8" strokeWidth="10" strokeOpacity="0.3" filter="blur(10px)" />
+        {/* =========================================================================
+            ONDAS VECTORIALES ANIMADAS EN LA BASE DEL SIDEBAR (MULTICAPA Y FLUIDAS)
+            ========================================================================= */}
+        <div className="absolute -bottom-6 -left-6 w-64 h-72 pointer-events-none overflow-hidden z-0 select-none">
+          {/* Resplandor ambiental de fondo */}
+          <div className="absolute bottom-4 left-2 w-48 h-48 bg-[#7C3AED]/20 rounded-full blur-3xl animate-ambient-violet" />
+          <div className="absolute bottom-0 left-10 w-44 h-44 bg-[#0284C7]/18 rounded-full blur-3xl animate-ambient-blue" />
+
+          {/* SVG multicapa con movimiento continuo lento (18s y 22s) */}
+          <svg
+            viewBox="0 0 240 280"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="w-full h-full opacity-60"
+          >
+            <defs>
+              <linearGradient id="sidebarPurpleWave" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#7C3AED" stopOpacity="0.6" />
+                <stop offset="60%" stopColor="#8B5CF6" stopOpacity="0.25" />
+                <stop offset="100%" stopColor="#0B0C1E" stopOpacity="0" />
+              </linearGradient>
+
+              <linearGradient id="sidebarBlueWave" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#0284C7" stopOpacity="0.5" />
+                <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.25" />
+                <stop offset="100%" stopColor="#090A1A" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+
+            {/* Capa de onda 1: Violeta (Ciclo 18s) */}
+            <g className="animate-sidebar-primary">
+              <path
+                d="M -30,280 C 30,220 80,160 50,70 C 40,20 110,-10 160,20 L 160,280 Z"
+                fill="url(#sidebarPurpleWave)"
+              />
+              <path
+                d="M -20,280 C 40,210 90,150 60,65 C 50,15 120,-15 170,15"
+                stroke="#A855F7"
+                strokeWidth="1.8"
+                strokeOpacity="0.5"
+                fill="none"
+              />
+            </g>
+
+            {/* Capa de onda 2: Azul Eléctrico (Ciclo 22s) */}
+            <g className="animate-sidebar-secondary">
+              <path
+                d="M -10,280 C 50,230 100,170 85,95 C 75,40 140,10 180,35 L 180,280 Z"
+                fill="url(#sidebarBlueWave)"
+              />
+              <path
+                d="M 0,280 C 60,225 110,165 95,90 C 85,35 150,5 190,30"
+                stroke="#38BDF8"
+                strokeWidth="1.4"
+                strokeOpacity="0.45"
+                fill="none"
+              />
+            </g>
           </svg>
         </div>
 
-        {/* Sección Superior: Logotipo y Menú de Navegación */}
+        {/* =========================================================================
+            SECCIÓN SUPERIOR: LOGO Y NAVEGACIÓN PRINCIPAL CON SUBMENÚS
+            ========================================================================= */}
         <div className="relative z-10">
-          {/* Logo Corporativo: Líneas diagonales cyan + violeta, "Agile Talent Partner", pill "360" */}
-          <div className="px-5 pt-6 pb-6 flex items-center justify-between">
+          {/* Logo Corporativo */}
+          <div className="px-5 pt-6 pb-5 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              {/* Icono de dos trazos inclinados (Cyan & Violeta) */}
+              {/* Trazos inclinados Cyan & Violeta */}
               <div className="flex items-center gap-1">
                 <span className="w-1.5 h-6 bg-gradient-to-b from-[#38BDF8] to-[#0284C7] rounded-full transform -skew-x-12 shadow-sm" />
                 <span className="w-1.5 h-6 bg-gradient-to-b from-[#A855F7] to-[#7C3AED] rounded-full transform -skew-x-12 shadow-sm" />
@@ -197,7 +304,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {/* Botón cerrar para móvil */}
             <button
               onClick={onCloseMobile}
-              className="p-1 rounded-lg text-slate-400 hover:text-white lg:hidden"
+              className="p-1 rounded-lg text-slate-400 hover:text-white lg:hidden focus:outline-none"
+              aria-label="Cerrar navegación"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
@@ -208,47 +316,94 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {/* Menú de Navegación */}
           <nav className="px-3 space-y-1">
             {navItems.map((item) => {
-              const isActive = currentModule === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    onSelectModule(item.id);
-                    onCloseMobile();
-                  }}
-                  className={`w-full group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all duration-150 ${
-                    isActive
-                      ? 'bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white shadow-lg shadow-indigo-950/40'
-                      : 'text-slate-300 hover:text-white hover:bg-white/5'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    {renderIcon(item.icon, isActive)}
-                    <span>{item.label}</span>
-                  </div>
+              // Determina si este ítem o alguno de sus hijos está activo
+              const isDirectlyActive = currentModule === item.id;
+              const isChildActive = Boolean(item.subItems?.some((sub) => sub.id === currentModule));
+              const isParentActive = isDirectlyActive || isChildActive;
+              const isExpanded = Boolean(expandedSubmenus[item.id]);
 
-                  {/* Flecha derecha para menús desplegables */}
-                  {item.hasSubmenu && (
-                    <svg
-                      className={`w-3.5 h-3.5 transition-colors ${
-                        isActive ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'
+              return (
+                <div key={item.id} className="space-y-0.5">
+                  <button
+                    onClick={() => handleItemClick(item)}
+                    onKeyDown={(e) => handleKeyDown(e, item)}
+                    aria-expanded={item.hasSubmenu ? isExpanded : undefined}
+                    aria-controls={item.hasSubmenu ? `submenu-${item.id}` : undefined}
+                    className={`w-full group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-brand-violet ${
+                      isDirectlyActive
+                        ? 'bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white shadow-lg shadow-indigo-950/40'
+                        : isChildActive
+                        ? 'bg-white/10 text-white border-l-2 border-[#6366F1] pl-[12px]'
+                        : 'text-slate-300 hover:text-white hover:bg-white/5'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      {renderIcon(item.icon, isParentActive)}
+                      <span className="tracking-wide">{item.label}</span>
+                    </div>
+
+                    {/* FLECHAS ÚNICAMENTE EN SECCIONES CON SUBMENÚS CON ROTACIÓN SUAVE */}
+                    {item.hasSubmenu && (
+                      <svg
+                        className={`w-3.5 h-3.5 transition-transform duration-200 ease-in-out ${
+                          isExpanded ? 'rotate-90 text-white' : 'rotate-0 text-slate-500 group-hover:text-slate-300'
+                        }`}
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
+                      </svg>
+                    )}
+                  </button>
+
+                  {/* SUBMENÚ COLAPSABLE CON TRANSICIÓN SUAVE */}
+                  {item.hasSubmenu && item.subItems && (
+                    <div
+                      id={`submenu-${item.id}`}
+                      className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                        isExpanded ? 'max-h-56 opacity-100 py-1' : 'max-h-0 opacity-0 py-0'
                       }`}
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
                     >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-                    </svg>
+                      <div className="ml-5 pl-3 border-l border-slate-800/80 space-y-1">
+                        {item.subItems.map((sub) => {
+                          const isSubActive = currentModule === sub.id;
+                          return (
+                            <button
+                              key={sub.id}
+                              onClick={() => {
+                                onSelectModule(sub.id);
+                                onCloseMobile();
+                              }}
+                              className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors text-left outline-none focus-visible:ring-1 focus-visible:ring-brand-violet ${
+                                isSubActive
+                                  ? 'bg-[#6366F1]/20 text-white font-semibold border-l-2 border-[#8B5CF6] pl-2.5'
+                                  : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
+                              }`}
+                            >
+                              <span className="truncate">{sub.label}</span>
+                              {sub.statusText && (
+                                <span className="text-[9px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300/90 border border-amber-500/20">
+                                  {sub.statusText}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   )}
-                </button>
+                </div>
               );
             })}
           </nav>
         </div>
 
-        {/* Sección Inferior: Usuario Administrador (Juan Martínez) */}
+        {/* =========================================================================
+            SECCIÓN INFERIOR: USUARIO ADMINISTRADOR (JUAN MARTÍNEZ)
+            ========================================================================= */}
         <div className="relative z-10 p-3 mb-2 border-t border-[#161834]/80">
-          <div className="flex items-center justify-between p-2 rounded-xl hover:bg-white/5 transition-colors cursor-pointer">
+          <div className="flex items-center justify-between p-2 rounded-xl hover:bg-white/5 transition-colors cursor-pointer select-none">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#7C3AED] to-[#4F46E5] text-white font-bold text-xs flex items-center justify-center shadow-sm">
                 JM
