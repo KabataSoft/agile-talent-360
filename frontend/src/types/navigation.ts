@@ -1,43 +1,51 @@
 export type ModuleId = 
-  | 'dashboard' 
+  | 'inicio'
   | 'crm' 
-  | 'recruitment' 
-  | 'bpm' 
+  | 'oportunidades'
+  | 'talento' 
+  | 'servicios'
   | 'erp' 
-  | 'audit' 
-  | 'settings';
-
-export type ModuleStatus = 'active' | 'in_development' | 'planned';
+  | 'reportes'
+  | 'auditoria';
 
 export interface NavItem {
   id: ModuleId;
   label: string;
-  category: 'operaciones' | 'gestion' | 'sistema';
   icon: string;
-  badge?: string;
-  badgeType?: 'primary' | 'warning' | 'info';
-  status: ModuleStatus;
+  hasSubmenu?: boolean;
   phase: string;
-  description: string;
+  isImplementedInPhase1: boolean;
 }
 
-export interface MetricSummary {
+export interface MetricCardData {
+  id: string;
+  title: string;
+  value: string;
+  change: string;
+  iconType: 'processes' | 'jobs' | 'candidates' | 'sla';
+  sparklineColor: 'purple' | 'blue' | 'cyan';
+}
+
+export interface RecruitmentStage {
   id: string;
   label: string;
-  value: string | number;
-  change?: string;
-  isPositive?: boolean;
-  category: string;
-  subtext: string;
-  isSynthetic: boolean;
+  count: number;
+  icon: string;
+  isActive?: boolean;
 }
 
-export interface SyntheticCandidate {
+export interface RecentProcess {
   id: string;
-  nombre: string;
-  rol: string;
-  pais: string;
-  estado: 'En Evaluación' | 'Entrevista Técnica' | 'Oferta Presentada' | 'Contratado';
-  salarioEsperado: string;
-  compatibilidad: number;
+  role: string;
+  company: string;
+  badgeText: string;
+  badgeType: 'purple' | 'blue' | 'emerald';
+  timeAgo: string;
+}
+
+export interface UpcomingActivity {
+  id: string;
+  title: string;
+  subtitle: string;
+  time: string;
 }

@@ -10,136 +10,126 @@ interface SidebarProps {
 
 export const navItems: NavItem[] = [
   {
-    id: 'dashboard',
-    label: 'Dashboard',
-    category: 'operaciones',
-    icon: 'dashboard',
-    status: 'active',
+    id: 'inicio',
+    label: 'Inicio',
+    icon: 'home',
     phase: 'Fase 1',
-    description: 'Indicadores empresariales y resumen ejecutivo',
+    isImplementedInPhase1: true,
   },
   {
     id: 'crm',
-    label: 'CRM Comercial',
-    category: 'operaciones',
-    icon: 'crm',
-    badge: 'Fase 2',
-    badgeType: 'warning',
-    status: 'in_development',
+    label: 'Clientes (CRM)',
+    icon: 'clients',
     phase: 'Fase 2',
-    description: 'Clientes corporativos, oportunidades y contratos',
+    isImplementedInPhase1: false,
   },
   {
-    id: 'recruitment',
-    label: 'Reclutamiento',
-    category: 'operaciones',
-    icon: 'recruitment',
-    badge: 'Fase 2',
-    badgeType: 'warning',
-    status: 'in_development',
+    id: 'oportunidades',
+    label: 'Oportunidades',
+    icon: 'target',
     phase: 'Fase 2',
-    description: 'Vacantes, pipeline de talento y entrevistas',
+    isImplementedInPhase1: false,
   },
   {
-    id: 'bpm',
-    label: 'BPM & Procesos',
-    category: 'gestion',
-    icon: 'bpm',
-    badge: 'Fase 3',
-    badgeType: 'info',
-    status: 'planned',
+    id: 'talento',
+    label: 'Procesos de talento',
+    icon: 'layers',
+    hasSubmenu: true,
+    phase: 'Fase 2',
+    isImplementedInPhase1: false,
+  },
+  {
+    id: 'servicios',
+    label: 'Servicios',
+    icon: 'grid',
     phase: 'Fase 3',
-    description: 'Flujos operativos, tiempos SLA y seguimiento',
+    isImplementedInPhase1: false,
   },
   {
     id: 'erp',
-    label: 'ERP Ligero',
-    category: 'gestion',
-    icon: 'erp',
-    badge: 'Fase 3',
-    badgeType: 'info',
-    status: 'planned',
+    label: 'Operación (ERP)',
+    icon: 'briefcase',
+    hasSubmenu: true,
     phase: 'Fase 3',
-    description: 'Servicios, ingresos, gastos y rentabilidad',
+    isImplementedInPhase1: false,
   },
   {
-    id: 'audit',
+    id: 'reportes',
+    label: 'Reportes',
+    icon: 'chart',
+    phase: 'Fase 3',
+    isImplementedInPhase1: false,
+  },
+  {
+    id: 'auditoria',
     label: 'Auditoría',
-    category: 'sistema',
-    icon: 'audit',
-    badge: 'Base',
-    badgeType: 'primary',
-    status: 'active',
+    icon: 'shield',
     phase: 'Fase 1',
-    description: 'Registro de cambios, trazabilidad y usuarios',
-  },
-  {
-    id: 'settings',
-    label: 'Configuración',
-    category: 'sistema',
-    icon: 'settings',
-    status: 'active',
-    phase: 'Fase 1',
-    description: 'Parámetros del sistema y variables de entorno',
+    isImplementedInPhase1: true,
   },
 ];
 
 const renderIcon = (icon: string, isActive: boolean) => {
-  const strokeClass = isActive ? 'stroke-brand-violet' : 'stroke-slate-400 group-hover:stroke-slate-200';
-  
+  const strokeClass = isActive ? 'stroke-white' : 'stroke-slate-400 group-hover:stroke-slate-200';
+
   switch (icon) {
-    case 'dashboard':
+    case 'home':
       return (
-        <svg className={`w-5 h-5 transition-colors ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-          <rect x="3" y="3" width="7" height="9" rx="1.5" />
-          <rect x="14" y="3" width="7" height="5" rx="1.5" />
-          <rect x="14" y="12" width="7" height="9" rx="1.5" />
-          <rect x="3" y="16" width="7" height="5" rx="1.5" />
+        <svg className={`w-4 h-4 ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
         </svg>
       );
-    case 'crm':
+    case 'clients':
       return (
-        <svg className={`w-5 h-5 transition-colors ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        <svg className={`w-4 h-4 ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
         </svg>
       );
-    case 'recruitment':
+    case 'target':
       return (
-        <svg className={`w-5 h-5 transition-colors ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-          <path d="M21 21l-4.35-4.35" />
-          <circle cx="11" cy="11" r="7" />
-          <path d="M11 8v6M8 11h6" />
+        <svg className={`w-4 h-4 ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+          <circle cx="12" cy="12" r="10" />
+          <circle cx="12" cy="12" r="6" />
+          <circle cx="12" cy="12" r="2" />
         </svg>
       );
-    case 'bpm':
+    case 'layers':
       return (
-        <svg className={`w-5 h-5 transition-colors ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+        <svg className={`w-4 h-4 ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+          <polygon points="12 2 2 7 12 12 22 7 12 2" />
+          <polyline points="2 17 12 22 22 17" />
+          <polyline points="2 12 12 17 22 12" />
         </svg>
       );
-    case 'erp':
+    case 'grid':
       return (
-        <svg className={`w-5 h-5 transition-colors ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-          <rect x="2" y="5" width="20" height="14" rx="2" />
-          <line x1="2" y1="10" x2="22" y2="10" />
-          <line x1="12" y1="15" x2="16" y2="15" />
+        <svg className={`w-4 h-4 ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
         </svg>
       );
-    case 'audit':
+    case 'briefcase':
       return (
-        <svg className={`w-5 h-5 transition-colors ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+        <svg className={`w-4 h-4 ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+          <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+          <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+        </svg>
+      );
+    case 'chart':
+      return (
+        <svg className={`w-4 h-4 ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+          <line x1="18" y1="20" x2="18" y2="10" />
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <line x1="6" y1="20" x2="6" y2="14" />
+        </svg>
+      );
+    case 'shield':
+      return (
+        <svg className={`w-4 h-4 ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
           <path d="M9 12l2 2 4-4" />
-        </svg>
-      );
-    case 'settings':
-      return (
-        <svg className={`w-5 h-5 transition-colors ${strokeClass}`} fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-          <circle cx="12" cy="12" r="3" />
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
         </svg>
       );
     default:
@@ -153,144 +143,128 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isOpenMobile,
   onCloseMobile,
 }) => {
-  const operations = navItems.filter((item) => item.category === 'operaciones');
-  const management = navItems.filter((item) => item.category === 'gestion');
-  const system = navItems.filter((item) => item.category === 'sistema');
-
-  const renderNavGroup = (title: string, items: NavItem[]) => (
-    <div className="mb-6">
-      <h3 className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400/80">
-        {title}
-      </h3>
-      <ul className="space-y-1">
-        {items.map((item) => {
-          const isActive = currentModule === item.id;
-          return (
-            <li key={item.id}>
-              <button
-                onClick={() => {
-                  onSelectModule(item.id);
-                  onCloseMobile();
-                }}
-                className={`w-full group flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 relative ${
-                  isActive
-                    ? 'bg-gradient-to-r from-night-800 to-indigo-950/60 text-white shadow-sm border border-indigo-500/20'
-                    : 'text-slate-300 hover:text-white hover:bg-night-900/90'
-                }`}
-              >
-                {/* Indicador de barra vertical activa en acento violeta / eléctrico */}
-                {isActive && (
-                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-6 bg-gradient-to-b from-brand-violet to-brand-electric rounded-r-full shadow-glow-violet" />
-                )}
-
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`p-1.5 rounded-lg transition-colors ${
-                      isActive
-                        ? 'bg-indigo-600/20 text-brand-violet'
-                        : 'bg-night-900 text-slate-400 group-hover:bg-night-800 group-hover:text-slate-200'
-                    }`}
-                  >
-                    {renderIcon(item.icon, isActive)}
-                  </div>
-                  <span className="truncate">{item.label}</span>
-                </div>
-
-                {/* Badge de estado */}
-                {item.badge && (
-                  <span
-                    className={`text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider ${
-                      item.badgeType === 'warning'
-                        ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                        : item.badgeType === 'info'
-                        ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
-                        : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-
   return (
     <>
       {/* Overlay para móviles */}
       {isOpenMobile && (
         <div
           onClick={onCloseMobile}
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden"
         />
       )}
 
-      {/* Contenedor del Sidebar: Azul Noche Muy Oscuro (#080C16) */}
+      {/* Sidebar Azul Noche Muy Oscuro (#0B0C1E / #080918) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-[#080C16] border-r border-slate-800/80 flex flex-col transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#090A1A] border-r border-[#161834] flex flex-col justify-between transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
           isOpenMobile ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        } relative overflow-hidden`}
       >
-        {/* Cabecera / Logo Corporativo */}
-        <div className="p-5 flex items-center justify-between border-b border-slate-800/60">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-violet to-brand-electric p-0.5 shadow-glow-electric">
-              <div className="w-full h-full bg-[#080C16] rounded-[10px] flex items-center justify-center">
-                <span className="font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-brand-violet to-cyan-400 text-lg">
-                  AT
-                </span>
+        {/* Resplandor y ondas luminosas en la parte inferior del Sidebar (Fiel a la imagen) */}
+        <div className="absolute -bottom-10 -left-10 w-56 h-64 pointer-events-none opacity-40 z-0">
+          <svg viewBox="0 0 200 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
+            <path d="M-40 220C20 180 60 120 40 40C30 0 100 -20 140 10" stroke="#8B5CF6" strokeWidth="24" strokeOpacity="0.4" filter="blur(16px)" />
+            <path d="M-20 230C40 200 80 140 70 70C60 20 120 0 160 20" stroke="#38BDF8" strokeWidth="10" strokeOpacity="0.3" filter="blur(10px)" />
+          </svg>
+        </div>
+
+        {/* Sección Superior: Logotipo y Menú de Navegación */}
+        <div className="relative z-10">
+          {/* Logo Corporativo: Líneas diagonales cyan + violeta, "Agile Talent Partner", pill "360" */}
+          <div className="px-5 pt-6 pb-6 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              {/* Icono de dos trazos inclinados (Cyan & Violeta) */}
+              <div className="flex items-center gap-1">
+                <span className="w-1.5 h-6 bg-gradient-to-b from-[#38BDF8] to-[#0284C7] rounded-full transform -skew-x-12 shadow-sm" />
+                <span className="w-1.5 h-6 bg-gradient-to-b from-[#A855F7] to-[#7C3AED] rounded-full transform -skew-x-12 shadow-sm" />
               </div>
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold text-white tracking-tight text-base leading-none">
+
+              {/* Nombre de la Empresa */}
+              <div className="flex flex-col">
+                <span className="text-white font-bold text-sm leading-tight tracking-wide">
                   Agile Talent
                 </span>
-                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-500/30 text-indigo-300 border border-indigo-500/40">
-                  360
+                <span className="text-slate-300 text-xs font-normal leading-tight">
+                  Partner
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 font-medium tracking-wide mt-1">
-                Partner S.A. • Costa Rica
-              </p>
+
+              {/* Badge 360 */}
+              <span className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-white bg-gradient-to-r from-[#6366F1] to-[#4F46E5] shadow-xs">
+                360
+              </span>
             </div>
+
+            {/* Botón cerrar para móvil */}
+            <button
+              onClick={onCloseMobile}
+              className="p-1 rounded-lg text-slate-400 hover:text-white lg:hidden"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
           </div>
 
-          <button
-            onClick={onCloseMobile}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 lg:hidden"
-          >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+          {/* Menú de Navegación */}
+          <nav className="px-3 space-y-1">
+            {navItems.map((item) => {
+              const isActive = currentModule === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    onSelectModule(item.id);
+                    onCloseMobile();
+                  }}
+                  className={`w-full group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all duration-150 ${
+                    isActive
+                      ? 'bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white shadow-lg shadow-indigo-950/40'
+                      : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    {renderIcon(item.icon, isActive)}
+                    <span>{item.label}</span>
+                  </div>
+
+                  {/* Flecha derecha para menús desplegables */}
+                  {item.hasSubmenu && (
+                    <svg
+                      className={`w-3.5 h-3.5 transition-colors ${
+                        isActive ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'
+                      }`}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
+                    </svg>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Sección Inferior: Usuario Administrador (Juan Martínez) */}
+        <div className="relative z-10 p-3 mb-2 border-t border-[#161834]/80">
+          <div className="flex items-center justify-between p-2 rounded-xl hover:bg-white/5 transition-colors cursor-pointer">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#7C3AED] to-[#4F46E5] text-white font-bold text-xs flex items-center justify-center shadow-sm">
+                JM
+              </div>
+              <div className="text-left">
+                <p className="text-xs font-semibold text-white leading-tight">
+                  Juan Martínez
+                </p>
+                <p className="text-[10px] text-slate-400 leading-tight">
+                  Administrador
+                </p>
+              </div>
+            </div>
+            <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
             </svg>
-          </button>
-        </div>
-
-        {/* Lista de Navegación con scroll personalizado */}
-        <div className="flex-1 overflow-y-auto custom-scrollbar px-4 py-5">
-          {renderNavGroup('Operaciones de Talento', operations)}
-          {renderNavGroup('Gestión Empresarial', management)}
-          {renderNavGroup('Infraestructura & Sistema', system)}
-        </div>
-
-        {/* Tarjeta de Perfil / Sesión en Pie del Sidebar */}
-        <div className="p-4 border-t border-slate-800/80 bg-night-950/60">
-          <div className="flex items-center gap-3 p-2 rounded-xl bg-night-900 border border-slate-800">
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-600 to-brand-violet text-white font-bold flex items-center justify-center text-xs">
-              CR
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-white truncate">
-                Admin Agile Talent
-              </p>
-              <p className="text-[11px] text-slate-400 truncate">
-                admin@agiletalentpartner.cr
-              </p>
-            </div>
-            <span className="w-2 h-2 rounded-full bg-emerald-400 ring-4 ring-emerald-500/20" />
           </div>
         </div>
       </aside>
