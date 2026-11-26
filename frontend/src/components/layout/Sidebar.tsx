@@ -155,37 +155,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isOpenMobile,
   onCloseMobile,
 }) => {
-  // Estado para controlar qué submenús están expandidos
-  const [expandedSubmenus, setExpandedSubmenus] = useState<Record<string, boolean>>({
+  // Estado para controlar qué submenús están abiertos/cerrados
+  const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({
     talento: false,
     erp: false,
   });
 
-  // Auto-expandir el menú padre si se está navegando en uno de sus hijos
+  // Si la ruta activa pertenece a un submenú, asegurarse de que ese submenú esté desplegado
   useEffect(() => {
     if (currentModule.startsWith('talento')) {
-      setExpandedSubmenus((prev) => ({ ...prev, talento: true }));
+      setOpenSubmenus((prev) => ({ ...prev, talento: true }));
     } else if (currentModule.startsWith('erp')) {
-      setExpandedSubmenus((prev) => ({ ...prev, erp: true }));
+      setOpenSubmenus((prev) => ({ ...prev, erp: true }));
     }
   }, [currentModule]);
 
-  const toggleSubmenu = (parentId: string) => {
-    setExpandedSubmenus((prev) => ({
-      ...prev,
-      [parentId]: !prev[parentId],
-    }));
-  };
-
+  // Manejar clic en opciones principales
   const handleItemClick = (item: NavItem) => {
     if (item.hasSubmenu) {
-      // Abre o cierra el submenú y navega a la sección principal si no estaba activa
-      toggleSubmenu(item.id);
-      onSelectModule(item.id);
+      // Alternar apertura/cierre del submenú sin forzar navegación indeseada
+      setOpenSubmenus((prev) => ({
+        ...prev,
+        [item.id]: !prev[item.id],
+      }));
     } else {
+      // Opción directa sin submenú: navega y cierra en móvil
       onSelectModule(item.id);
       onCloseMobile();
     }
+  };
+
+  // Manejar clic en subopciones
+  const handleSubItemClick = (subId: ModuleId) => {
+    onSelectModule(subId);
+    onCloseMobile();
   };
 
   const handleKeyDown = (e: React.KeyboardEvent, item: NavItem) => {
@@ -205,67 +208,78 @@ export const Sidebar: React.FC<SidebarProps> = ({
         />
       )}
 
-      {/* Sidebar Principal (Azul Noche #090A1A) */}
+      {/* Sidebar Principal (Azul Noche #090A1A, sticky a la altura de pantalla) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#090A1A] border-r border-[#161834] flex flex-col justify-between transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#090A1A] border-r border-[#161834] flex flex-col justify-between transition-transform duration-300 ease-in-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           isOpenMobile ? 'translate-x-0' : '-translate-x-full'
-        } relative overflow-hidden`}
+        } relative overflow-hidden shrink-0 select-none`}
       >
         {/* =========================================================================
-            ONDAS VECTORIALES ANIMADAS EN LA BASE DEL SIDEBAR (MULTICAPA Y FLUIDAS)
+            ONDAS VECTORIALES ANIMADAS EN LA BASE DEL SIDEBAR (160px DE ALTO, ANCHO COMPLETO)
             ========================================================================= */}
-        <div className="absolute -bottom-6 -left-6 w-64 h-72 pointer-events-none overflow-hidden z-0 select-none">
-          {/* Resplandor ambiental de fondo */}
-          <div className="absolute bottom-4 left-2 w-48 h-48 bg-[#7C3AED]/20 rounded-full blur-3xl animate-ambient-violet" />
-          <div className="absolute bottom-0 left-10 w-44 h-44 bg-[#0284C7]/18 rounded-full blur-3xl animate-ambient-blue" />
+        <div className="absolute bottom-0 left-0 right-0 w-full h-[160px] pointer-events-none overflow-hidden z-0 select-none">
+          {/* Resplandores ambientales amplios en violeta y azul eléctrico */}
+          <div className="absolute bottom-4 left-2 w-56 h-36 bg-[#8B5CF6]/35 rounded-full blur-2xl animate-ambient-violet" />
+          <div className="absolute bottom-0 right-0 w-52 h-32 bg-[#38BDF8]/30 rounded-full blur-2xl animate-ambient-blue" />
 
-          {/* SVG multicapa con movimiento continuo lento (18s y 22s) */}
+          {/* SVG multicapa animado a lo ancho completo (viewBox 360x160 para cobertura total) */}
           <svg
-            viewBox="0 0 240 280"
+            viewBox="0 0 360 160"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
-            className="w-full h-full opacity-60"
+            className="w-[130%] h-full max-w-none opacity-90 -ml-4"
           >
             <defs>
-              <linearGradient id="sidebarPurpleWave" x1="0%" y1="100%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#7C3AED" stopOpacity="0.6" />
-                <stop offset="60%" stopColor="#8B5CF6" stopOpacity="0.25" />
-                <stop offset="100%" stopColor="#0B0C1E" stopOpacity="0" />
+              <linearGradient id="sidebarWaveViolet" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#7C3AED" stopOpacity="0.8" />
+                <stop offset="50%" stopColor="#8B5CF6" stopOpacity="0.5" />
+                <stop offset="100%" stopColor="#0B0C1E" stopOpacity="0.1" />
               </linearGradient>
 
-              <linearGradient id="sidebarBlueWave" x1="0%" y1="100%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#0284C7" stopOpacity="0.5" />
-                <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.25" />
-                <stop offset="100%" stopColor="#090A1A" stopOpacity="0" />
+              <linearGradient id="sidebarWaveBlue" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#0284C7" stopOpacity="0.75" />
+                <stop offset="60%" stopColor="#38BDF8" stopOpacity="0.45" />
+                <stop offset="100%" stopColor="#090A1A" stopOpacity="0.1" />
               </linearGradient>
             </defs>
 
-            {/* Capa de onda 1: Violeta (Ciclo 18s) */}
-            <g className="animate-sidebar-primary">
+            {/* Capa 1: Velo Violeta Fluido de Fondo (Ciclo de 14s) */}
+            <g className="animate-sidebar-wave-1">
               <path
-                d="M -30,280 C 30,220 80,160 50,70 C 40,20 110,-10 160,20 L 160,280 Z"
-                fill="url(#sidebarPurpleWave)"
+                d="M -20,160 C 50,85 130,35 210,90 C 290,145 340,65 420,60 L 420,160 Z"
+                fill="url(#sidebarWaveViolet)"
               />
               <path
-                d="M -20,280 C 40,210 90,150 60,65 C 50,15 120,-15 170,15"
+                d="M -20,160 C 50,85 130,35 210,90 C 290,145 340,65 420,60"
                 stroke="#A855F7"
-                strokeWidth="1.8"
-                strokeOpacity="0.5"
+                strokeWidth="2"
+                strokeOpacity="0.75"
                 fill="none"
               />
             </g>
 
-            {/* Capa de onda 2: Azul Eléctrico (Ciclo 22s) */}
-            <g className="animate-sidebar-secondary">
+            {/* Capa 2: Velo Azul Eléctrico Medio (Ciclo de 18s) */}
+            <g className="animate-sidebar-wave-2">
               <path
-                d="M -10,280 C 50,230 100,170 85,95 C 75,40 140,10 180,35 L 180,280 Z"
-                fill="url(#sidebarBlueWave)"
+                d="M -30,160 C 60,105 140,50 230,110 C 310,160 370,80 430,75 L 430,160 Z"
+                fill="url(#sidebarWaveBlue)"
               />
               <path
-                d="M 0,280 C 60,225 110,165 95,90 C 85,35 150,5 190,30"
+                d="M -30,160 C 60,105 140,50 230,110 C 310,160 370,80 430,75"
                 stroke="#38BDF8"
+                strokeWidth="1.8"
+                strokeOpacity="0.7"
+                fill="none"
+              />
+            </g>
+
+            {/* Capa 3: Línea de cresta luminosa rápida (Ciclo de 22s) */}
+            <g className="animate-sidebar-wave-3">
+              <path
+                d="M -10,160 C 70,120 160,70 250,125 C 330,170 380,95 440,90"
+                stroke="#C084FC"
                 strokeWidth="1.4"
-                strokeOpacity="0.45"
+                strokeOpacity="0.85"
                 fill="none"
               />
             </g>
@@ -275,7 +289,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* =========================================================================
             SECCIÓN SUPERIOR: LOGO Y NAVEGACIÓN PRINCIPAL CON SUBMENÚS
             ========================================================================= */}
-        <div className="relative z-10">
+        <div className="relative z-10 flex-1 overflow-y-auto custom-scrollbar">
           {/* Logo Corporativo */}
           <div className="px-5 pt-6 pb-5 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -313,21 +327,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           </div>
 
-          {/* Menú de Navegación */}
-          <nav className="px-3 space-y-1">
+          {/* Menú de Navegación Principal */}
+          <nav className="px-3 space-y-1 pb-4">
             {navItems.map((item) => {
-              // Determina si este ítem o alguno de sus hijos está activo
               const isDirectlyActive = currentModule === item.id;
               const isChildActive = Boolean(item.subItems?.some((sub) => sub.id === currentModule));
               const isParentActive = isDirectlyActive || isChildActive;
-              const isExpanded = Boolean(expandedSubmenus[item.id]);
+              const isOpen = Boolean(openSubmenus[item.id]);
 
               return (
                 <div key={item.id} className="space-y-0.5">
                   <button
                     onClick={() => handleItemClick(item)}
                     onKeyDown={(e) => handleKeyDown(e, item)}
-                    aria-expanded={item.hasSubmenu ? isExpanded : undefined}
+                    aria-expanded={item.hasSubmenu ? isOpen : undefined}
                     aria-controls={item.hasSubmenu ? `submenu-${item.id}` : undefined}
                     className={`w-full group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-brand-violet ${
                       isDirectlyActive
@@ -342,11 +355,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       <span className="tracking-wide">{item.label}</span>
                     </div>
 
-                    {/* FLECHAS ÚNICAMENTE EN SECCIONES CON SUBMENÚS CON ROTACIÓN SUAVE */}
+                    {/* FLECHAS ÚNICAMENTE EN LAS SECCIONES CON SUBMENÚ */}
                     {item.hasSubmenu && (
                       <svg
-                        className={`w-3.5 h-3.5 transition-transform duration-200 ease-in-out ${
-                          isExpanded ? 'rotate-90 text-white' : 'rotate-0 text-slate-500 group-hover:text-slate-300'
+                        className={`w-3.5 h-3.5 transition-transform duration-250 ease-in-out ${
+                          isOpen
+                            ? 'rotate-90 text-white'
+                            : 'rotate-0 text-slate-500 group-hover:text-slate-300'
                         }`}
                         fill="none"
                         viewBox="0 0 24 24"
@@ -357,36 +372,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     )}
                   </button>
 
-                  {/* SUBMENÚ COLAPSABLE CON TRANSICIÓN SUAVE */}
+                  {/* SUBMENÚ COLAPSABLE CON TRANSICIÓN SUAVE (250ms) */}
                   {item.hasSubmenu && item.subItems && (
                     <div
                       id={`submenu-${item.id}`}
-                      className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                        isExpanded ? 'max-h-56 opacity-100 py-1' : 'max-h-0 opacity-0 py-0'
+                      className={`grid transition-all duration-250 ease-in-out ${
+                        isOpen
+                          ? 'grid-rows-[1fr] opacity-100 py-1'
+                          : 'grid-rows-[0fr] opacity-0 py-0 pointer-events-none'
                       }`}
                     >
-                      <div className="ml-5 pl-3 border-l border-slate-800/80 space-y-1">
+                      <div className="overflow-hidden ml-3.5 pl-2.5 border-l border-[#1E2849]/80 space-y-1">
                         {item.subItems.map((sub) => {
                           const isSubActive = currentModule === sub.id;
                           return (
                             <button
                               key={sub.id}
-                              onClick={() => {
-                                onSelectModule(sub.id);
-                                onCloseMobile();
-                              }}
-                              className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors text-left outline-none focus-visible:ring-1 focus-visible:ring-brand-violet ${
+                              onClick={() => handleSubItemClick(sub.id)}
+                              className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-[11px] font-medium transition-all text-left outline-none focus-visible:ring-1 focus-visible:ring-brand-violet ${
                                 isSubActive
-                                  ? 'bg-[#6366F1]/20 text-white font-semibold border-l-2 border-[#8B5CF6] pl-2.5'
-                                  : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
+                                  ? 'bg-[#6366F1]/30 text-white font-semibold border-l-2 border-[#8B5CF6] pl-2 shadow-sm'
+                                  : 'text-slate-400 hover:text-slate-100 hover:bg-white/5'
                               }`}
                             >
-                              <span className="truncate">{sub.label}</span>
-                              {sub.statusText && (
-                                <span className="text-[9px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300/90 border border-amber-500/20">
-                                  {sub.statusText}
-                                </span>
-                              )}
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                    isSubActive ? 'bg-[#A855F7] shadow-sm' : 'bg-slate-600'
+                                  }`}
+                                />
+                                <span className="truncate">{sub.label}</span>
+                              </div>
+
+                              <span className="text-[8.5px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300/90 border border-amber-500/20 shrink-0 ml-1">
+                                {sub.phase}
+                              </span>
                             </button>
                           );
                         })}
@@ -400,10 +420,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* =========================================================================
-            SECCIÓN INFERIOR: USUARIO ADMINISTRADOR (JUAN MARTÍNEZ)
+            SECCIÓN INFERIOR: USUARIO ADMINISTRADOR (CON FONDO TRANSLÚCIDO PARA ONDAS)
             ========================================================================= */}
-        <div className="relative z-10 p-3 mb-2 border-t border-[#161834]/80">
-          <div className="flex items-center justify-between p-2 rounded-xl hover:bg-white/5 transition-colors cursor-pointer select-none">
+        <div className="relative z-10 p-3 mb-2 border-t border-[#161834]/60">
+          <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#090A1A]/85 backdrop-blur-md border border-[#1E2849]/50 hover:bg-white/5 transition-colors cursor-pointer select-none">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#7C3AED] to-[#4F46E5] text-white font-bold text-xs flex items-center justify-center shadow-sm">
                 JM

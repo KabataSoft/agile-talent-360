@@ -32,7 +32,7 @@
 }
 
 /* ==========================================================================
-   ANIMACIONES FLUIDAS PARA ONDAS Y RESPLANDOR AMBIENTAL (CABECERA Y SIDEBAR)
+   ANIMACIONES FLUIDAS DE CABECERA Y SIDEBAR (ONDAS MULTICAPA Y RESPLANDOR)
    ========================================================================== */
 
 @keyframes wave-float-primary {
@@ -64,41 +64,51 @@
 
 @keyframes ambient-pulse-violet {
   0%, 100% {
-    opacity: 0.22;
+    opacity: 0.28;
     transform: scale(1);
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.55;
     transform: scale(1.15);
   }
 }
 
 @keyframes ambient-pulse-blue {
   0%, 100% {
-    opacity: 0.18;
+    opacity: 0.22;
     transform: scale(1);
   }
   50% {
-    opacity: 0.38;
+    opacity: 0.48;
     transform: scale(1.12);
   }
 }
 
-@keyframes sidebar-wave-primary {
+/* Ondas del Sidebar: Desplazamiento perceptible y elegante a lo ancho */
+@keyframes sidebar-wave-flow-1 {
   0%, 100% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(10px, -12px, 0) rotate(2deg);
+    transform: translate3d(-38px, -8px, 0);
   }
 }
 
-@keyframes sidebar-wave-secondary {
+@keyframes sidebar-wave-flow-2 {
   0%, 100% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(-8px, 6px, 0) rotate(-1.8deg);
+    transform: translate3d(32px, -10px, 0);
+  }
+}
+
+@keyframes sidebar-wave-flow-3 {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-26px, 6px, 0);
   }
 }
 
@@ -127,25 +137,31 @@
   will-change: opacity, transform;
 }
 
-.animate-sidebar-primary {
-  animation: sidebar-wave-primary 18s ease-in-out infinite;
+.animate-sidebar-wave-1 {
+  animation: sidebar-wave-flow-1 14s ease-in-out infinite;
   will-change: transform;
 }
 
-.animate-sidebar-secondary {
-  animation: sidebar-wave-secondary 22s ease-in-out infinite;
+.animate-sidebar-wave-2 {
+  animation: sidebar-wave-flow-2 18s ease-in-out infinite;
   will-change: transform;
 }
 
-/* Soporte para preferencias de movimiento reducido */
+.animate-sidebar-wave-3 {
+  animation: sidebar-wave-flow-3 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Soporte riguroso para prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   .animate-wave-primary,
   .animate-wave-secondary,
   .animate-wave-tertiary,
   .animate-ambient-violet,
   .animate-ambient-blue,
-  .animate-sidebar-primary,
-  .animate-sidebar-secondary {
+  .animate-sidebar-wave-1,
+  .animate-sidebar-wave-2,
+  .animate-sidebar-wave-3 {
     animation: none !important;
     transform: none !important;
   }
