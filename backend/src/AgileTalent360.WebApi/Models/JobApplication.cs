@@ -17,6 +17,9 @@ public class JobApplication
     public long CandidateId { get; set; }
     public Candidate? Candidate { get; set; }
 
+    public long? CurrentSelectionStageId { get; set; }
+    public SelectionStage? CurrentSelectionStage { get; set; }
+
     [Required]
     [MaxLength(40)]
     public string Status { get; set; } = JobApplicationStatuses.Postulado;

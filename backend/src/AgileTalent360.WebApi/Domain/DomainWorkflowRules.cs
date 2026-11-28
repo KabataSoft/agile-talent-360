@@ -140,7 +140,8 @@ public static class DomainWorkflowRules
         string actorIdentifier,
         string? notes = null,
         string? discardReason = null,
-        bool isSynthetic = false)
+        bool isSynthetic = false,
+        long? selectionStageId = null)
     {
         ArgumentNullException.ThrowIfNull(application);
 
@@ -153,6 +154,11 @@ public static class DomainWorkflowRules
         var nowUtc = DateTime.UtcNow;
 
         application.Status = newStatus;
+        if (selectionStageId.HasValue)
+        {
+            application.CurrentSelectionStageId = selectionStageId.Value;
+        }
+
         if (newStatus == JobApplicationStatuses.Descartado)
         {
             application.DiscardReason = discardReason!.Trim();
@@ -164,6 +170,7 @@ public static class DomainWorkflowRules
         {
             JobApplication = application,
             JobApplicationId = application.Id,
+            SelectionStageId = selectionStageId,
             PreviousStatus = previousStatus,
             NewStatus = newStatus,
             ChangedByActor = string.IsNullOrWhiteSpace(actorIdentifier)

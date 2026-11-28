@@ -15,11 +15,14 @@ public class JobPosition
     [MaxLength(50)]
     public string JobCode { get; set; } = string.Empty;
 
-    public long ServiceId { get; set; }
+    public long? ServiceId { get; set; }
     public Service? Service { get; set; }
 
     public long ClientId { get; set; }
     public Client? Client { get; set; }
+
+    public long? ResponsibleTeamMemberId { get; set; }
+    public TeamMember? ResponsibleTeamMember { get; set; }
 
     [Required]
     [MaxLength(200)]
@@ -52,8 +55,27 @@ public class JobPosition
     public string ResponsibleName { get; set; } = string.Empty;
 
     [Required]
+    [MaxLength(20)]
+    public string Priority { get; set; } = JobPositionPriorities.Media;
+
+    [Required]
     [MaxLength(30)]
     public string Status { get; set; } = JobPositionStatuses.Activa;
+
+    /// <summary>
+    /// Fecha oficial de apertura de la vacante (almacenada en UTC).
+    /// </summary>
+    public DateTime OpenedAtUtc { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// Fecha límite o prevista de cobertura de la vacante (almacenada en UTC).
+    /// </summary>
+    public DateTime? TargetFillDateUtc { get; set; }
+
+    /// <summary>
+    /// Fecha real de cierre o cancelación de la vacante (almacenada en UTC).
+    /// </summary>
+    public DateTime? ClosedAtUtc { get; set; }
 
     public bool IsSyntheticData { get; set; } = false;
 

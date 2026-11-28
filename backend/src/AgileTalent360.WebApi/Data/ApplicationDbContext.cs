@@ -28,6 +28,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<JobApplicationHistory> JobApplicationHistories => Set<JobApplicationHistory>();
     public DbSet<Interview> Interviews => Set<Interview>();
     public DbSet<ClientDecision> ClientDecisions => Set<ClientDecision>();
+    public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
+    public DbSet<SelectionStage> SelectionStages => Set<SelectionStage>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -132,6 +134,11 @@ public class ApplicationDbContext : DbContext
             entity.HasOne(e => e.ServiceCatalogItem)
                 .WithMany(s => s.Opportunities)
                 .HasForeignKey(e => e.ServiceCatalogItemId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.ResponsibleTeamMember)
+                .WithMany(t => t.AssignedOpportunities)
+                .HasForeignKey(e => e.ResponsibleTeamMemberId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.ToTable(t =>
@@ -267,20 +274,32 @@ public class ApplicationDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.JobCode).IsUnique();
             entity.HasIndex(e => new { e.Status, e.ClientId });
+            entity.HasIndex(e => e.Priority);
+            entity.HasIndex(e => e.OpenedAtUtc);
+            entity.HasIndex(e => e.TargetFillDateUtc);
             entity.Property(e => e.SalaryMin).HasPrecision(18, 2);
             entity.Property(e => e.SalaryMax).HasPrecision(18, 2);
             entity.Property(e => e.Currency).HasDefaultValue(CurrencyCodes.CRC);
             entity.Property(e => e.PlazasCount).HasDefaultValue(1);
+            entity.Property(e => e.Priority).HasDefaultValue(JobPositionPriorities.Media);
             entity.Property(e => e.Status).HasDefaultValue(JobPositionStatuses.Activa);
+            entity.Property(e => e.OpenedAtUtc).HasDefaultValueSql("CURRENT_TIMESTAMP");
 
             entity.HasOne(e => e.Service)
                 .WithMany(s => s.JobPositions)
                 .HasForeignKey(e => e.ServiceId)
+                .IsRequired(false)
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasOne(e => e.Client)
                 .WithMany(c => c.JobPositions)
                 .HasForeignKey(e => e.ClientId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.ResponsibleTeamMember)
+                .WithMany(t => t.AssignedJobPositions)
+                .HasForeignKey(e => e.ResponsibleTeamMemberId)
+                .IsRequired(false)
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.ToTable(t =>
@@ -295,8 +314,14 @@ public class ApplicationDbContext : DbContext
                     "CK_job_positions_salary_range",
                     "(\"SalaryMin\" IS NULL OR \"SalaryMin\" >= 0) AND (\"SalaryMax\" IS NULL OR \"SalaryMax\" >= 0) AND (\"SalaryMin\" IS NULL OR \"SalaryMax\" IS NULL OR \"SalaryMax\" >= \"SalaryMin\")");
                 t.HasCheckConstraint(
+                    "CK_job_positions_priority",
+                    "\"Priority\" IN ('Baja', 'Media', 'Alta', 'Critica')");
+                t.HasCheckConstraint(
                     "CK_job_positions_status",
                     "\"Status\" IN ('Borrador', 'Activa', 'EnEvaluacion', 'Cerrada', 'Cancelada')");
+                t.HasCheckConstraint(
+                    "CK_job_positions_target_dates",
+                    "\"TargetFillDateUtc\" IS NULL OR \"TargetFillDateUtc\" >= \"OpenedAtUtc\"");
             });
         });
 
@@ -340,6 +365,12 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(e => e.CandidateId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasOne(e => e.CurrentSelectionStage)
+                .WithMany(s => s.CurrentApplications)
+                .HasForeignKey(e => e.CurrentSelectionStageId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
             entity.ToTable(t =>
             {
                 t.HasCheckConstraint(
@@ -357,6 +388,12 @@ public class ApplicationDbContext : DbContext
             entity.HasOne(e => e.JobApplication)
                 .WithMany(a => a.Histories)
                 .HasForeignKey(e => e.JobApplicationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.SelectionStage)
+                .WithMany(s => s.ApplicationHistories)
+                .HasForeignKey(e => e.SelectionStageId)
+                .IsRequired(false)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -403,6 +440,35 @@ public class ApplicationDbContext : DbContext
                 t.HasCheckConstraint(
                     "CK_client_decisions_status",
                     "\"DecisionStatus\" IN ('Pendiente', 'Aceptado', 'Rechazado', 'EnEspera')");
+            });
+        });
+
+        // 17. Responsables Internos / Usuarios del Equipo (team_members)
+        modelBuilder.Entity<TeamMember>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.MemberCode).IsUnique();
+            entity.HasIndex(e => e.Email).IsUnique();
+            entity.HasIndex(e => e.IsActive);
+            entity.Property(e => e.Department).HasDefaultValue("Reclutamiento y Selección");
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+        });
+
+        // 18. Catálogo Normalizado de Etapas de Selección (selection_stages)
+        modelBuilder.Entity<SelectionStage>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.StageCode).IsUnique();
+            entity.HasIndex(e => e.StageName).IsUnique();
+            entity.HasIndex(e => e.SequenceOrder).IsUnique();
+            entity.Property(e => e.IsActiveFunnelStage).HasDefaultValue(true);
+            entity.Property(e => e.IsTerminalClosedStage).HasDefaultValue(false);
+
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint(
+                    "CK_selection_stages_progress",
+                    "\"ProgressPercentage\" >= 0 AND \"ProgressPercentage\" <= 100");
             });
         });
     }

@@ -531,6 +531,9 @@ namespace AgileTalent360.WebApi.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<long?>("ResponsibleTeamMemberId")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("ServiceCatalogItemId")
                         .HasColumnType("bigint");
 
@@ -562,6 +565,8 @@ namespace AgileTalent360.WebApi.Data.Migrations
 
                     b.HasIndex("OpportunityCode")
                         .IsUnique();
+
+                    b.HasIndex("ResponsibleTeamMemberId");
 
                     b.HasIndex("ServiceCatalogItemId");
 
@@ -779,6 +784,9 @@ namespace AgileTalent360.WebApi.Data.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long?>("CurrentSelectionStageId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("DiscardReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -814,6 +822,8 @@ namespace AgileTalent360.WebApi.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CandidateId");
+
+                    b.HasIndex("CurrentSelectionStageId");
 
                     b.HasIndex("Status");
 
@@ -861,7 +871,12 @@ namespace AgileTalent360.WebApi.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<long?>("SelectionStageId")
+                        .HasColumnType("bigint");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("SelectionStageId");
 
                     b.HasIndex("JobApplicationId", "ChangedAtUtc");
 
@@ -878,6 +893,9 @@ namespace AgileTalent360.WebApi.Data.Migrations
 
                     b.Property<long>("ClientId")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -907,10 +925,22 @@ namespace AgileTalent360.WebApi.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<DateTime>("OpenedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
                     b.Property<int>("PlazasCount")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(1);
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Media");
 
                     b.Property<string>("Requirements")
                         .IsRequired()
@@ -922,6 +952,9 @@ namespace AgileTalent360.WebApi.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<long?>("ResponsibleTeamMemberId")
+                        .HasColumnType("bigint");
+
                     b.Property<decimal?>("SalaryMax")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -930,7 +963,7 @@ namespace AgileTalent360.WebApi.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<long>("ServiceId")
+                    b.Property<long?>("ServiceId")
                         .HasColumnType("bigint");
 
                     b.Property<string>("Status")
@@ -939,6 +972,9 @@ namespace AgileTalent360.WebApi.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasDefaultValue("Activa");
+
+                    b.Property<DateTime?>("TargetFillDateUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -955,7 +991,15 @@ namespace AgileTalent360.WebApi.Data.Migrations
                     b.HasIndex("JobCode")
                         .IsUnique();
 
+                    b.HasIndex("OpenedAtUtc");
+
+                    b.HasIndex("Priority");
+
+                    b.HasIndex("ResponsibleTeamMemberId");
+
                     b.HasIndex("ServiceId");
+
+                    b.HasIndex("TargetFillDateUtc");
 
                     b.HasIndex("Status", "ClientId");
 
@@ -965,9 +1009,13 @@ namespace AgileTalent360.WebApi.Data.Migrations
 
                             t.HasCheckConstraint("CK_job_positions_plazas", "\"PlazasCount\" >= 1");
 
+                            t.HasCheckConstraint("CK_job_positions_priority", "\"Priority\" IN ('Baja', 'Media', 'Alta', 'Critica')");
+
                             t.HasCheckConstraint("CK_job_positions_salary_range", "(\"SalaryMin\" IS NULL OR \"SalaryMin\" >= 0) AND (\"SalaryMax\" IS NULL OR \"SalaryMax\" >= 0) AND (\"SalaryMin\" IS NULL OR \"SalaryMax\" IS NULL OR \"SalaryMax\" >= \"SalaryMin\")");
 
                             t.HasCheckConstraint("CK_job_positions_status", "\"Status\" IN ('Borrador', 'Activa', 'EnEvaluacion', 'Cerrada', 'Cancelada')");
+
+                            t.HasCheckConstraint("CK_job_positions_target_dates", "\"TargetFillDateUtc\" IS NULL OR \"TargetFillDateUtc\" >= \"OpenedAtUtc\"");
                         });
                 });
 
@@ -1014,6 +1062,60 @@ namespace AgileTalent360.WebApi.Data.Migrations
                     b.HasIndex("OpportunityId", "ChangedAtUtc");
 
                     b.ToTable("opportunity_stage_histories");
+                });
+
+            modelBuilder.Entity("AgileTalent360.WebApi.Models.SelectionStage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActiveFunnelStage")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsTerminalClosedStage")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("ProgressPercentage")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SequenceOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StageCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("StageName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SequenceOrder")
+                        .IsUnique();
+
+                    b.HasIndex("StageCode")
+                        .IsUnique();
+
+                    b.HasIndex("StageName")
+                        .IsUnique();
+
+                    b.ToTable("selection_stages", t =>
+                        {
+                            t.HasCheckConstraint("CK_selection_stages_progress", "\"ProgressPercentage\" >= 0 AND \"ProgressPercentage\" <= 100");
+                        });
                 });
 
             modelBuilder.Entity("AgileTalent360.WebApi.Models.Service", b =>
@@ -1131,6 +1233,65 @@ namespace AgileTalent360.WebApi.Data.Migrations
                     b.ToTable("service_catalog_items");
                 });
 
+            modelBuilder.Entity("AgileTalent360.WebApi.Models.TeamMember", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Department")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasDefaultValue("Reclutamiento y Selección");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsSyntheticData")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("MemberCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("RoleTitle")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive");
+
+                    b.HasIndex("MemberCode")
+                        .IsUnique();
+
+                    b.ToTable("team_members");
+                });
+
             modelBuilder.Entity("AgileTalent360.WebApi.Models.ClientContact", b =>
                 {
                     b.HasOne("AgileTalent360.WebApi.Models.Client", "Client")
@@ -1172,6 +1333,11 @@ namespace AgileTalent360.WebApi.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("AgileTalent360.WebApi.Models.TeamMember", "ResponsibleTeamMember")
+                        .WithMany("AssignedOpportunities")
+                        .HasForeignKey("ResponsibleTeamMemberId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AgileTalent360.WebApi.Models.ServiceCatalogItem", "ServiceCatalogItem")
                         .WithMany("Opportunities")
                         .HasForeignKey("ServiceCatalogItemId")
@@ -1179,6 +1345,8 @@ namespace AgileTalent360.WebApi.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Client");
+
+                    b.Navigation("ResponsibleTeamMember");
 
                     b.Navigation("ServiceCatalogItem");
                 });
@@ -1229,6 +1397,11 @@ namespace AgileTalent360.WebApi.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("AgileTalent360.WebApi.Models.SelectionStage", "CurrentSelectionStage")
+                        .WithMany("CurrentApplications")
+                        .HasForeignKey("CurrentSelectionStageId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AgileTalent360.WebApi.Models.JobPosition", "JobPosition")
                         .WithMany("Applications")
                         .HasForeignKey("JobPositionId")
@@ -1236,6 +1409,8 @@ namespace AgileTalent360.WebApi.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Candidate");
+
+                    b.Navigation("CurrentSelectionStage");
 
                     b.Navigation("JobPosition");
                 });
@@ -1248,7 +1423,14 @@ namespace AgileTalent360.WebApi.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("AgileTalent360.WebApi.Models.SelectionStage", "SelectionStage")
+                        .WithMany("ApplicationHistories")
+                        .HasForeignKey("SelectionStageId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("JobApplication");
+
+                    b.Navigation("SelectionStage");
                 });
 
             modelBuilder.Entity("AgileTalent360.WebApi.Models.JobPosition", b =>
@@ -1259,13 +1441,19 @@ namespace AgileTalent360.WebApi.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("AgileTalent360.WebApi.Models.TeamMember", "ResponsibleTeamMember")
+                        .WithMany("AssignedJobPositions")
+                        .HasForeignKey("ResponsibleTeamMemberId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AgileTalent360.WebApi.Models.Service", "Service")
                         .WithMany("JobPositions")
                         .HasForeignKey("ServiceId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Client");
+
+                    b.Navigation("ResponsibleTeamMember");
 
                     b.Navigation("Service");
                 });
@@ -1364,6 +1552,13 @@ namespace AgileTalent360.WebApi.Data.Migrations
                     b.Navigation("Applications");
                 });
 
+            modelBuilder.Entity("AgileTalent360.WebApi.Models.SelectionStage", b =>
+                {
+                    b.Navigation("ApplicationHistories");
+
+                    b.Navigation("CurrentApplications");
+                });
+
             modelBuilder.Entity("AgileTalent360.WebApi.Models.Service", b =>
                 {
                     b.Navigation("JobPositions");
@@ -1376,6 +1571,13 @@ namespace AgileTalent360.WebApi.Data.Migrations
                     b.Navigation("Opportunities");
 
                     b.Navigation("Services");
+                });
+
+            modelBuilder.Entity("AgileTalent360.WebApi.Models.TeamMember", b =>
+                {
+                    b.Navigation("AssignedJobPositions");
+
+                    b.Navigation("AssignedOpportunities");
                 });
 #pragma warning restore 612, 618
         }

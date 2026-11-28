@@ -176,6 +176,27 @@ public class Block1FoundationTests
         Assert.Equal(0, secondSeed.EntitiesCreated);
         Assert.Equal(countClientsBefore, await db.Clients.CountAsync());
         Assert.Equal(countAppsBefore, await db.JobApplications.CountAsync());
+        Assert.Equal(4, await db.Clients.CountAsync());
+        Assert.Equal(4, await db.TeamMembers.CountAsync());
+        Assert.Equal(8, await db.SelectionStages.CountAsync());
+        Assert.Equal(8, await db.JobPositions.CountAsync());
+
+        // Verificar que una vacante no permita fecha límite anterior a su fecha de apertura (CK_job_positions_target_dates)
+        var hotelRef = await db.Clients.FirstAsync(c => c.ClientCode == "CLI-DEMO-001");
+        db.JobPositions.Add(new JobPosition
+        {
+            JobCode = "VAC-INVALID-DATES",
+            ClientId = hotelRef.Id,
+            Title = "Vacante Fechas Inválidas",
+            Description = "Prueba restricción de fechas",
+            Requirements = "Prueba",
+            ResponsibleName = "QA",
+            Priority = JobPositionPriorities.Alta,
+            OpenedAtUtc = new DateTime(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc),
+            TargetFillDateUtc = new DateTime(2026, 11, 10, 12, 0, 0, DateTimeKind.Utc)
+        });
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        db.ChangeTracker.Clear();
 
         // 3. Verificar que un mismo candidato participa en múltiples vacantes distintas con historiales propios
         var sofia = await db.Candidates

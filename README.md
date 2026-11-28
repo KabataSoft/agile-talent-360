@@ -187,4 +187,30 @@ curl -i http://localhost:5000/api/health
 1. **Gestión de Secretos:** Las contraseñas y cadenas de conexión no se almacenan en código fuente. Se inyectan mediante variables de entorno a través de `.env` (ignorado por Git).
 2. **Contenedores Seguros:** El Dockerfile del backend utiliza un usuario sin privilegios `appuser` (evitando ejecución como root).
 3. **CORS Restringido:** Configurado exclusivamente para los orígenes autorizados de la plataforma.
-4. **Independencia Operativa:** No interactúa con ninguna instancia externa de Odoo.
+4. **Independencia Operativa:** Usa exclusivamente la instancia oficial local de PostgreSQL en Docker Compose (`agile_talent_db`), sin conectarse a Neon, Supabase ni Odoo.
+
+---
+
+## 🕒 Política de Fechas y Zonas Horarias
+
+- **Almacenamiento (PostgreSQL):** Todas las marcas de tiempo (`DateTime`) se almacenan estrictamente en **UTC** utilizando `timestamp with time zone` (`timestamptz`), normalizadas globalmente en `ApplicationDbContext`.
+- **Presentación y Consultas Analíticas (Costa Rica `UTC-6`):**
+  - En C# / API: `CostaRicaTimeHelper` convierte desde UTC hacia `America/Costa_Rica` (`UTC-06:00`, sin horario de verano).
+  - En SQL / Metabase: convertir con `("OpenedAtUtc" AT TIME ZONE 'America/Costa_Rica')::date` para evaluar fechas locales consistentes en Costa Rica.
+
+---
+
+## 📊 Conexión de Solo Lectura para Metabase (BTI29)
+
+El sistema aprovisiona automáticamente al iniciar un rol de PostgreSQL restringido a **solo lectura** (configurado mediante `METABASE_READONLY_USER` y `METABASE_READONLY_PASSWORD` en `.env`, nunca versionado en Git):
+
+- **Permisos:** Únicamente `CONNECT`, `USAGE` en `public`, `SELECT` sobre tablas actuales y futuras, y `default_transaction_read_only = on` (cualquier `INSERT`, `UPDATE`, `DELETE` o `DROP` es rechazado por el motor PostgreSQL).
+- **Parámetros para conectar Metabase:**
+  - **Tipo de base de datos:** PostgreSQL
+  - **Host:**
+    - Si Metabase corre instalado directamente en macOS: `localhost`
+    - Si Metabase corre en otro contenedor Docker en Mac: `host.docker.internal` (o `agile_talent_db` si se une a la red `agile_talent_network`)
+  - **Puerto:** `5432`
+  - **Nombre de la base de datos:** `agile_talent_360_db`
+  - **Usuario:** valor de `METABASE_READONLY_USER` en tu `.env` (`metabase_reader` por defecto)
+  - **Contraseña:** valor definido en `METABASE_READONLY_PASSWORD` dentro de tu `.env` local

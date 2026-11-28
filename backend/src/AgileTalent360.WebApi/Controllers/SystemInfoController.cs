@@ -116,6 +116,8 @@ public class SystemInfoController : ControllerBase
             OperationalCounts = new
             {
                 ServiceCatalogItems = await _dbContext.ServiceCatalogItems.CountAsync(),
+                SelectionStages = await _dbContext.SelectionStages.CountAsync(),
+                TeamMembers = await _dbContext.TeamMembers.CountAsync(),
                 Clients = await _dbContext.Clients.CountAsync(),
                 ClientContacts = await _dbContext.ClientContacts.CountAsync(),
                 CommercialOpportunities = opportunities.Count,

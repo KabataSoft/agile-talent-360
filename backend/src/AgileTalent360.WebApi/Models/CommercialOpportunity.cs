@@ -21,6 +21,9 @@ public class CommercialOpportunity
     public long ServiceCatalogItemId { get; set; }
     public ServiceCatalogItem? ServiceCatalogItem { get; set; }
 
+    public long? ResponsibleTeamMemberId { get; set; }
+    public TeamMember? ResponsibleTeamMember { get; set; }
+
     [Required]
     [MaxLength(200)]
     public string Title { get; set; } = string.Empty;

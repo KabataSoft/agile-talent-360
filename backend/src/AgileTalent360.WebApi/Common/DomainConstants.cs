@@ -70,6 +70,14 @@ public static class JobPositionStatuses
     public const string Cancelada = "Cancelada";
 }
 
+public static class JobPositionPriorities
+{
+    public const string Baja = "Baja";
+    public const string Media = "Media";
+    public const string Alta = "Alta";
+    public const string Critica = "Critica";
+}
+
 public static class JobApplicationStatuses
 {
     public const string Postulado = "Postulado";

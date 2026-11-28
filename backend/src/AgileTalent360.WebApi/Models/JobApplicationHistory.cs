@@ -13,6 +13,9 @@ public class JobApplicationHistory
     public long JobApplicationId { get; set; }
     public JobApplication? JobApplication { get; set; }
 
+    public long? SelectionStageId { get; set; }
+    public SelectionStage? SelectionStage { get; set; }
+
     [MaxLength(40)]
     public string? PreviousStatus { get; set; }
 

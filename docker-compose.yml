@@ -36,6 +36,8 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ASPNETCORE_URLS: http://+:5000
       ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=${POSTGRES_DB:-agile_talent_360_db};Username=${POSTGRES_USER:-agile_admin};Password=${POSTGRES_PASSWORD:-CambiarEstePasswordSeguro123!}
+      METABASE_READONLY_USER: ${METABASE_READONLY_USER:-metabase_reader}
+      METABASE_READONLY_PASSWORD: ${METABASE_READONLY_PASSWORD:-}
     ports:
       - "${API_PORT:-5001}:5000"
     healthcheck:
