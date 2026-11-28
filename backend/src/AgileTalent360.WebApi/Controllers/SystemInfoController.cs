@@ -1,5 +1,7 @@
+using AgileTalent360.WebApi.Common;
 using AgileTalent360.WebApi.Data;
 using AgileTalent360.WebApi.Models;
+using AgileTalent360.WebApi.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,33 +13,44 @@ namespace AgileTalent360.WebApi.Controllers;
 public class SystemInfoController : ControllerBase
 {
     private readonly ApplicationDbContext _dbContext;
+    private readonly IDemoDataSeeder _demoSeeder;
     private readonly IConfiguration _config;
 
-    public SystemInfoController(ApplicationDbContext dbContext, IConfiguration config)
+    public SystemInfoController(
+        ApplicationDbContext dbContext,
+        IDemoDataSeeder demoSeeder,
+        IConfiguration config)
     {
         _dbContext = dbContext;
+        _demoSeeder = demoSeeder;
         _config = config;
     }
 
     [HttpGet]
     public IActionResult GetInfo()
     {
+        var nowUtc = DateTime.UtcNow;
         var info = new
         {
             Project = "Agile Talent 360",
             Client = _config["SystemInfo:Client"] ?? "Agile Talent Partner S.A.",
             Country = _config["SystemInfo:Country"] ?? "Costa Rica",
-            Version = _config["SystemInfo:Version"] ?? "1.0.0-fase1",
+            Version = _config["SystemInfo:Version"] ?? "1.1.0-fase2-bloque1",
             Environment = _config["SystemInfo:Environment"] ?? "Development",
-            Phase = "Fase 1: Base de Arquitectura, Layout Corporativo y Health Check",
+            Phase = "Fase 2 - Bloque 1: Modelo de Datos, EF Core, Auditoría Transaccional y PostgreSQL",
+            DefaultCurrency = CurrencyCodes.Default,
+            SupportedCurrencies = CurrencyCodes.Supported,
+            ServerTimeUtc = nowUtc.ToString("o"),
+            ServerTimeCostaRica = CostaRicaTimeHelper.FormatCostaRicaIso(nowUtc),
+            AuthenticationStatus = "No habilitada aún (Operador Local Sin Autenticar - No se simulan usuarios autenticados)",
             Modules = new[]
             {
                 new { Id = "dashboard", Name = "Dashboard Corporativo", Status = "Activo", Description = "Métricas y KPIs iniciales para gerencia y reclutamiento." },
-                new { Id = "crm", Name = "CRM (Clientes y Contratos)", Status = "Pendiente (Fase 2)", Description = "Gestión de cuentas cliente, vacantes solicitadas y facturación." },
-                new { Id = "recruitment", Name = "Reclutamiento y Selección", Status = "Pendiente (Fase 2)", Description = "Pipeline de candidatos, postulaciones, CVs y entrevistas." },
-                new { Id = "bpm", Name = "BPM (Procesos y Tiempos)", Status = "Pendiente (Fase 3)", Description = "Seguimiento de SLAs, embudos de contratación y tiempos de respuesta." },
-                new { Id = "erp", Name = "ERP Ligero (Ingresos y Gastos)", Status = "Pendiente (Fase 3)", Description = "Control de rentabilidad por colocación y servicios de consultoría." },
-                new { Id = "audit", Name = "Auditoría y Trazabilidad", Status = "Activo (Base)", Description = "Registro inmutable de acciones, usuarios y eventos del sistema." }
+                new { Id = "crm", Name = "CRM (Clientes, Oportunidades y Contratos)", Status = "Modelo de Datos Activo (Bloque 1)", Description = "Entidades, relaciones, restricciones y migraciones listas en PostgreSQL." },
+                new { Id = "recruitment", Name = "Reclutamiento y Selección", Status = "Modelo de Datos Activo (Bloque 1)", Description = "Vacantes, candidatos multi-postulación, entrevistas y decisiones." },
+                new { Id = "bpm", Name = "BPM (Referencias Académicas Separadas)", Status = "Referencia Aislada Activa", Description = "Referencia Taller 2 (As-Is 4.985 min / To-Be 3.315 min / -33,5 %) separada de operación." },
+                new { Id = "erp", Name = "ERP Ligero (Ingresos y Gastos)", Status = "Planificado (Fase 3)", Description = "Control de rentabilidad por colocación y servicios de consultoría." },
+                new { Id = "audit", Name = "Auditoría y Trazabilidad", Status = "Activo (Transaccional e Inmutable)", Description = "Registro atómico e inmutable de operaciones y actores." }
             }
         };
 
@@ -47,32 +60,88 @@ public class SystemInfoController : ControllerBase
     [HttpGet("audit-logs")]
     public async Task<ActionResult<IEnumerable<AuditLog>>> GetAuditLogs()
     {
-        try
-        {
-            var logs = await _dbContext.AuditLogs
-                .OrderByDescending(l => l.Timestamp)
-                .Take(20)
-                .ToListAsync();
+        var logs = await _dbContext.AuditLogs
+            .AsNoTracking()
+            .OrderByDescending(l => l.Timestamp)
+            .ThenByDescending(l => l.Id)
+            .Take(50)
+            .ToListAsync();
 
-            return Ok(logs);
-        }
-        catch (Exception)
-        {
-            // Retorna datos sintéticos seguros en caso de que la DB aún se esté levantando
-            return Ok(new List<AuditLog>
+        return Ok(logs);
+    }
+
+    [HttpGet("foundation-summary")]
+    public async Task<IActionResult> GetFoundationSummary()
+    {
+        var appliedMigrations = _dbContext.Database.IsRelational()
+            ? await _dbContext.Database.GetAppliedMigrationsAsync()
+            : Enumerable.Empty<string>();
+
+        var academicBenchmarks = await _dbContext.BpmBenchmarkReferences
+            .AsNoTracking()
+            .Select(b => new
             {
-                new()
-                {
-                    Id = 1,
-                    Module = "Sistema",
-                    Action = "Arranque Local",
-                    PerformedBy = "admin@agiletalentpartner.cr",
-                    Timestamp = DateTime.UtcNow,
-                    IpAddress = "127.0.0.1",
-                    Details = "Datos demostrativos sintéticos - Conexión DB pendiente.",
-                    IsSyntheticData = true
-                }
-            });
-        }
+                b.BenchmarkCode,
+                b.ProcessName,
+                b.AsIsMinutes,
+                b.ToBeEstimatedMinutes,
+                b.ExpectedReductionPercentage,
+                b.IsAcademicReferenceOnly,
+                b.MethodologyNotes
+            })
+            .ToListAsync();
+
+        var opportunities = await _dbContext.CommercialOpportunities
+            .AsNoTracking()
+            .ToListAsync();
+
+        var weightedForecastByCurrency = MonetaryAmount.SumByCurrency(
+            opportunities
+                .Where(o => o.Status == OpportunityStatuses.Abierta)
+                .Select(o => o.GetWeightedForecast()));
+
+        var wonTotalsByCurrency = MonetaryAmount.SumByCurrency(
+            opportunities
+                .Where(o => o.Status == OpportunityStatuses.Ganada)
+                .Select(o => new MonetaryAmount(o.EstimatedAmount, o.Currency)));
+
+        var summary = new
+        {
+            TimestampUtc = DateTime.UtcNow.ToString("o"),
+            TimestampCostaRica = CostaRicaTimeHelper.FormatCostaRicaIso(DateTime.UtcNow),
+            DefaultCurrency = CurrencyCodes.Default,
+            SupportedCurrencies = CurrencyCodes.Supported,
+            AppliedMigrations = appliedMigrations,
+            AcademicBpmReferences = academicBenchmarks,
+            OperationalCounts = new
+            {
+                ServiceCatalogItems = await _dbContext.ServiceCatalogItems.CountAsync(),
+                Clients = await _dbContext.Clients.CountAsync(),
+                ClientContacts = await _dbContext.ClientContacts.CountAsync(),
+                CommercialOpportunities = opportunities.Count,
+                OpportunityStageHistories = await _dbContext.OpportunityStageHistories.CountAsync(),
+                CommercialActivities = await _dbContext.CommercialActivities.CountAsync(),
+                Contracts = await _dbContext.Contracts.CountAsync(),
+                Services = await _dbContext.Services.CountAsync(),
+                JobPositions = await _dbContext.JobPositions.CountAsync(),
+                Candidates = await _dbContext.Candidates.CountAsync(),
+                JobApplications = await _dbContext.JobApplications.CountAsync(),
+                JobApplicationHistories = await _dbContext.JobApplicationHistories.CountAsync(),
+                Interviews = await _dbContext.Interviews.CountAsync(),
+                ClientDecisions = await _dbContext.ClientDecisions.CountAsync(),
+                AuditLogs = await _dbContext.AuditLogs.CountAsync()
+            },
+            OpenWeightedForecastByCurrency = weightedForecastByCurrency,
+            ClosedWonByCurrency = wonTotalsByCurrency
+        };
+
+        return Ok(summary);
+    }
+
+    [HttpPost("seed-demo")]
+    public async Task<ActionResult<DemoSeedResult>> SeedControlledDemo(CancellationToken cancellationToken)
+    {
+        var result = await _demoSeeder.SeedControlledDemoScenarioAsync(cancellationToken);
+        return Ok(result);
     }
 }

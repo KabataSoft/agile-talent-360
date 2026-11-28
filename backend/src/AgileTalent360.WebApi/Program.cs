@@ -1,4 +1,5 @@
 using AgileTalent360.WebApi.Data;
+using AgileTalent360.WebApi.Services;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +16,11 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
     options.UseNpgsql(connectionString);
 });
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IActorContextResolver, HttpActorContextResolver>();
+builder.Services.AddScoped<IAuditService, AuditService>();
+builder.Services.AddScoped<IDemoDataSeeder, DemoDataSeeder>();
 
 // Configuración de CORS
 builder.Services.AddCors(options =>
@@ -51,7 +57,7 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
-// Aplicar inicialización de la Base de Datos
+// Aplicar migraciones e inicialización controlada de la Base de Datos
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
@@ -59,11 +65,12 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var dbContext = services.GetRequiredService<ApplicationDbContext>();
-        await DbInitializer.InitializeAsync(dbContext, logger);
+        var demoSeeder = services.GetRequiredService<IDemoDataSeeder>();
+        await DbInitializer.InitializeAsync(dbContext, demoSeeder, logger);
     }
     catch (Exception ex)
     {
-        logger.LogError(ex, "Ocurrió un error al ejecutar la inicialización de la base de datos.");
+        logger.LogError(ex, "Ocurrió un error al ejecutar las migraciones e inicialización de la base de datos.");
     }
 }
 
