@@ -56,7 +56,15 @@ function formatShortCrDate(iso: string): string {
   }
 }
 
-export const OpportunitiesPage: React.FC = () => {
+interface OpportunitiesPageProps {
+  onCreateContractFromOpportunity?: (opportunityId: number) => void;
+  onOpenExistingContract?: (contractId: number) => void;
+}
+
+export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({
+  onCreateContractFromOpportunity,
+  onOpenExistingContract,
+}) => {
   // Catálogos y datos del tablero desde PostgreSQL
   const [catalogs, setCatalogs] = useState<OpportunityFormCatalogs | null>(null);
   const [opportunities, setOpportunities] = useState<OpportunityCard[]>([]);
@@ -1070,6 +1078,8 @@ export const OpportunitiesPage: React.FC = () => {
           onCloseLost={handleCloseLostInDrawer}
           onCreateActivity={handleCreateActivityInDrawer}
           onUpdateActivity={handleUpdateActivityInDrawer}
+          onCreateContractFromOpportunity={onCreateContractFromOpportunity}
+          onOpenExistingContract={onOpenExistingContract}
           onClose={() => setSelectedDetail(null)}
         />
       )}

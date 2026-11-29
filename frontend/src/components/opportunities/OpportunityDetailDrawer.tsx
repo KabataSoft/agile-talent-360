@@ -20,6 +20,8 @@ interface OpportunityDetailDrawerProps {
   onCloseLost: (payload: CloseOpportunityLostPayload) => Promise<void>;
   onCreateActivity: (payload: CreateCommercialActivityPayload) => Promise<void>;
   onUpdateActivity: (activityId: number, payload: UpdateCommercialActivityPayload) => Promise<void>;
+  onCreateContractFromOpportunity?: (opportunityId: number) => void;
+  onOpenExistingContract?: (contractId: number) => void;
   onClose: () => void;
 }
 
@@ -87,6 +89,8 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
   onCloseLost,
   onCreateActivity,
   onUpdateActivity,
+  onCreateContractFromOpportunity,
+  onOpenExistingContract,
   onClose,
 }) => {
   const { opportunity, clientContacts, contractSummary, activities, stageHistories } = detail;
@@ -464,7 +468,7 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
                   Estado de Formalización Contractual
                 </h4>
                 {contractSummary ? (
-                  <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between gap-3 text-xs">
+                  <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-xs">
                     <div>
                       <span className="font-mono text-[11px] text-emerald-800 font-bold block">
                         {contractSummary.contractNumber}
@@ -477,13 +481,35 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
                           : ' · Pendiente de aceptación del cliente'}
                       </span>
                     </div>
-                    <span className="font-bold text-slate-900 whitespace-nowrap">
-                      {formatMoneyByCurrency(contractSummary.agreedAmount, contractSummary.currency)}
-                    </span>
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-bold text-slate-900 whitespace-nowrap">
+                        {formatMoneyByCurrency(contractSummary.agreedAmount, contractSummary.currency)}
+                      </span>
+                      {onOpenExistingContract && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenExistingContract(contractSummary.id)}
+                          className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 font-semibold text-[11px] transition-colors"
+                        >
+                          Ver Contrato →
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ) : (
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 leading-relaxed">
-                    <strong className="text-slate-800">Sin contrato formalizado todavía.</strong> La oportunidad puede avanzar hasta <em>Negociación (80 %)</em>; el paso a <em>Contrato Firmado (100 %)</em> exige un contrato aceptado y registrado, sin generarse automáticamente.
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 leading-relaxed flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex-1 min-w-[220px]">
+                      <strong className="text-slate-800">Sin contrato formalizado todavía.</strong> La oportunidad puede avanzar hasta <em>Negociación (80 %)</em>; el paso a <em>Contrato Firmado (100 %)</em> exige un contrato aceptado y registrado, sin generarse automáticamente.
+                    </div>
+                    {opportunity.status === 'Abierta' && onCreateContractFromOpportunity && (
+                      <button
+                        type="button"
+                        onClick={() => onCreateContractFromOpportunity(opportunity.id)}
+                        className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white font-semibold text-xs shadow-sm hover:opacity-95 whitespace-nowrap transition-all"
+                      >
+                        Generar Contrato Comercial →
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

@@ -3,6 +3,7 @@ import { MainLayout } from './components/layout/MainLayout';
 import { DashboardPage } from './pages/DashboardPage';
 import { CrmPage } from './pages/CrmPage';
 import { OpportunitiesPage } from './pages/OpportunitiesPage';
+import { ContractsPage } from './pages/ContractsPage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
 import { ErpPage } from './pages/ErpPage';
 import { AuditPage } from './pages/AuditPage';
@@ -13,6 +14,8 @@ import { fetchHealthCheck } from './services/api';
 
 export const App: React.FC = () => {
   const [currentModule, setCurrentModule] = useState<ModuleId>('inicio');
+  const [preselectedOpportunityForContract, setPreselectedOpportunityForContract] = useState<number | null>(null);
+  const [preselectedContractToOpen, setPreselectedContractToOpen] = useState<number | null>(null);
   const [health, setHealth] = useState<HealthCheckData | null>(null);
   const [isLoadingHealth, setIsLoadingHealth] = useState(false);
 
@@ -41,7 +44,33 @@ export const App: React.FC = () => {
       case 'crm':
         return <CrmPage />;
       case 'oportunidades':
-        return <OpportunitiesPage />;
+        return (
+          <OpportunitiesPage
+            onCreateContractFromOpportunity={(oppId) => {
+              setPreselectedOpportunityForContract(oppId);
+              setPreselectedContractToOpen(null);
+              setCurrentModule('contratos');
+            }}
+            onOpenExistingContract={(ctrId) => {
+              setPreselectedContractToOpen(ctrId);
+              setPreselectedOpportunityForContract(null);
+              setCurrentModule('contratos');
+            }}
+          />
+        );
+      case 'contratos':
+        return (
+          <ContractsPage
+            preselectedOpportunityIdForCreate={preselectedOpportunityForContract}
+            preselectedContractIdToOpen={preselectedContractToOpen}
+            onConsumePreselection={() => {
+              setPreselectedOpportunityForContract(null);
+              setPreselectedContractToOpen(null);
+            }}
+            onNavigateToOpportunities={() => setCurrentModule('oportunidades')}
+            onNavigateToClients={() => setCurrentModule('crm')}
+          />
+        );
       case 'talento':
         return <RecruitmentPage />;
       case 'talento-vacantes':

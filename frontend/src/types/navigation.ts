@@ -2,6 +2,7 @@ export type ModuleId =
   | 'inicio'
   | 'crm' 
   | 'oportunidades'
+  | 'contratos'
   | 'talento' 
   | 'talento-vacantes'
   | 'talento-candidatos'

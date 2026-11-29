@@ -26,6 +26,7 @@ builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<IDemoDataSeeder, DemoDataSeeder>();
 builder.Services.AddScoped<IClientManagementService, ClientManagementService>();
 builder.Services.AddScoped<IOpportunityManagementService, OpportunityManagementService>();
+builder.Services.AddScoped<IContractManagementService, ContractManagementService>();
 
 // Configuración de CORS
 builder.Services.AddCors(options =>
