@@ -38,8 +38,9 @@ services:
       ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=${POSTGRES_DB:-agile_talent_360_db};Username=${POSTGRES_USER:-agile_admin};Password=${POSTGRES_PASSWORD:-CambiarEstePasswordSeguro123!}
       METABASE_READONLY_USER: ${METABASE_READONLY_USER:-metabase_reader}
       METABASE_READONLY_PASSWORD: ${METABASE_READONLY_PASSWORD:-}
+      DEMO_WRITE_ACCESS_KEY: ${DEMO_WRITE_ACCESS_KEY:-}
     ports:
-      - "${API_PORT:-5001}:5000"
+      - "127.0.0.1:${API_PORT:-5001}:5000"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
       interval: 15s
@@ -59,7 +60,7 @@ services:
     depends_on:
       - backend
     ports:
-      - "${FRONTEND_PORT:-3000}:80"
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:80"
     networks:
       - agile_network
 

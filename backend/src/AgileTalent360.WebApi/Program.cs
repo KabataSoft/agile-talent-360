@@ -1,5 +1,7 @@
 using AgileTalent360.WebApi.Data;
+using AgileTalent360.WebApi.Security;
 using AgileTalent360.WebApi.Services;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,9 +20,11 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 });
 
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<IDemoWriteKeyValidator, DemoWriteKeyValidator>();
 builder.Services.AddScoped<IActorContextResolver, HttpActorContextResolver>();
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<IDemoDataSeeder, DemoDataSeeder>();
+builder.Services.AddScoped<IClientManagementService, ClientManagementService>();
 
 // Configuración de CORS
 builder.Services.AddCors(options =>
@@ -38,7 +42,24 @@ builder.Services.AddCors(options =>
     });
 });
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var firstError = context.ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .FirstOrDefault(msg => !string.IsNullOrWhiteSpace(msg))
+                ?? "Los datos enviados contienen errores de validación.";
+
+            return new BadRequestObjectResult(new
+            {
+                code = "VALIDATION_ERROR",
+                message = firstError
+            });
+        };
+    });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {

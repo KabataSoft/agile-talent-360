@@ -59,11 +59,42 @@ public sealed class HttpActorContextResolver : IActorContextResolver
                 true);
         }
 
-        // Sin autenticación activa: identificamos con transparencia al operador local sin fingir login.
+        // Sin autenticación individual activa: identificamos si la escritura fue autorizada con clave demo o en lectura local.
         var declaredRef = httpContext.Request.Headers["X-Operator-Reference"].FirstOrDefault();
-        var identifier = string.IsNullOrWhiteSpace(declaredRef)
+        string? decodedRef = declaredRef;
+        if (!string.IsNullOrWhiteSpace(declaredRef))
+        {
+            try
+            {
+                decodedRef = Uri.UnescapeDataString(declaredRef);
+            }
+            catch (UriFormatException)
+            {
+                decodedRef = declaredRef;
+            }
+        }
+
+        var cleanRef = string.IsNullOrWhiteSpace(decodedRef)
+            ? null
+            : decodedRef.Trim()[..Math.Min(decodedRef.Trim().Length, 80)];
+
+        var isDemoWriteAuthorized = httpContext.Items.TryGetValue("DemoWriteAuthorized", out var flag) && flag is true;
+        if (isDemoWriteAuthorized)
+        {
+            var demoIdentifier = cleanRef is null
+                ? "Operador Local (Clave Demo Verificada - Sin Login Individual)"
+                : $"{cleanRef} (Clave Demo Verificada - Sin Login Individual)";
+
+            return new ActorDescriptor(
+                ActorTypes.DemoProtectedOperator,
+                demoIdentifier,
+                ip,
+                false);
+        }
+
+        var identifier = cleanRef is null
             ? "Operador Local (Sesión Sin Autenticar)"
-            : $"{declaredRef.Trim()[..Math.Min(declaredRef.Trim().Length, 80)]} (Sin Autenticar)";
+            : $"{cleanRef} (Sin Autenticar)";
 
         return new ActorDescriptor(
             ActorTypes.UnauthenticatedLocalOperator,

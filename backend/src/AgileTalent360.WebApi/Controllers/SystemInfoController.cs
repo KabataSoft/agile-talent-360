@@ -1,6 +1,7 @@
 using AgileTalent360.WebApi.Common;
 using AgileTalent360.WebApi.Data;
 using AgileTalent360.WebApi.Models;
+using AgileTalent360.WebApi.Security;
 using AgileTalent360.WebApi.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -141,6 +142,7 @@ public class SystemInfoController : ControllerBase
     }
 
     [HttpPost("seed-demo")]
+    [RequireDemoWriteAccess]
     public async Task<ActionResult<DemoSeedResult>> SeedControlledDemo(CancellationToken cancellationToken)
     {
         var result = await _demoSeeder.SeedControlledDemoScenarioAsync(cancellationToken);

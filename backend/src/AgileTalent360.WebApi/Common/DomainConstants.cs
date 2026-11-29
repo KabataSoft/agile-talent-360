@@ -119,4 +119,5 @@ public static class ActorTypes
     public const string SystemStartup = "SystemStartup";
     public const string ControlledDemoSeeder = "ControlledDemoSeeder";
     public const string UnauthenticatedLocalOperator = "UnauthenticatedLocalOperator";
+    public const string DemoProtectedOperator = "DemoProtectedOperator";
 }
