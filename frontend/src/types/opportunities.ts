@@ -98,6 +98,10 @@ export interface OpportunityCard {
   isContractAccepted: boolean;
   contractNumber?: string | null;
 
+  operationalServiceId?: number | null;
+  operationalServiceCode?: string | null;
+  operationalServiceStatus?: string | null;
+
   totalActivitiesCount: number;
   pendingActivitiesCount: number;
   overdueActivitiesCount: number;
@@ -151,6 +155,18 @@ export interface OpportunityContractSummary {
   acceptedAtCostaRica?: string | null;
 }
 
+export interface OpportunityOperationalServiceSummary {
+  id: number;
+  serviceCode: string;
+  catalogName: string;
+  description: string;
+  status: string;
+  statusDisplayName: string;
+  responsibleName: string;
+  startDateCostaRica: string;
+  endDateCostaRica?: string | null;
+}
+
 export interface CommercialActivityItem {
   id: number;
   opportunityId: number;
@@ -188,6 +204,7 @@ export interface OpportunityDetail {
   opportunity: OpportunityCard;
   clientContacts: OpportunityClientContactSummary[];
   contractSummary?: OpportunityContractSummary | null;
+  serviceSummary?: OpportunityOperationalServiceSummary | null;
   activities: CommercialActivityItem[];
   stageHistories: OpportunityStageHistoryItem[];
 }

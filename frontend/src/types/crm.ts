@@ -74,6 +74,13 @@ export interface ClientServiceSummary {
   description: string;
   status: string;
   startDateCostaRica: string;
+  statusDisplayName?: string;
+  endDateCostaRica?: string | null;
+  responsibleName?: string | null;
+  contractId?: number | null;
+  contractNumber?: string | null;
+  opportunityId?: number | null;
+  opportunityCode?: string | null;
 }
 
 export interface ClientVacancySummary {

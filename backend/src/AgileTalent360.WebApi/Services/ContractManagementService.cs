@@ -179,7 +179,8 @@ public sealed partial class ContractManagementService : IContractManagementServi
         var acceptedUsd = acceptedList.Where(c => c.Currency == CurrencyCodes.USD).Sum(c => c.AgreedAmount);
         var pendingUsd = pendingList.Where(c => c.Currency == CurrencyCodes.USD).Sum(c => c.AgreedAmount);
 
-        var readyForServiceActivation = acceptedList.Count(c => c.Service is null);
+        var readyForServiceActivation = acceptedList.Count(c =>
+            c.Service is null || c.Service.Status == ServiceStatuses.PendienteActivacion);
 
         IEnumerable<Contract> filtered = allContracts;
 
@@ -677,6 +678,11 @@ public sealed partial class ContractManagementService : IContractManagementServi
     {
         var (cleanTerms, acceptanceCondition) = SplitTermsAndAcceptanceCondition(c.TermsSummary);
         var oppStage = c.Opportunity?.Stage ?? string.Empty;
+        var parsedSvc = c.Service is not null
+            ? ServiceManagementService.ParseOperationalMetadata(c.Service)
+            : null;
+        var resolvedSvcResp = parsedSvc?.ResponsibleName
+            ?? c.Opportunity?.ResponsibleName;
 
         return new ContractListItemDto
         {
@@ -704,6 +710,17 @@ public sealed partial class ContractManagementService : IContractManagementServi
             OperationalServiceId = c.Service?.Id,
             OperationalServiceCode = c.Service?.ServiceCode,
             OperationalServiceStatus = c.Service?.Status,
+            OperationalServiceStatusDisplayName = c.Service is not null
+                ? ServiceManagementService.GetStatusDisplayName(c.Service.Status)
+                : null,
+            OperationalServiceDescription = parsedSvc?.CleanDescription,
+            OperationalServiceResponsibleName = c.Service is not null ? resolvedSvcResp : null,
+            OperationalServiceStartDateCostaRica = c.Service is not null
+                ? CostaRicaTimeHelper.FormatCostaRicaIso(c.Service.StartDateUtc)
+                : null,
+            OperationalServiceEndDateCostaRica = c.Service?.EndDateUtc.HasValue == true
+                ? CostaRicaTimeHelper.FormatCostaRicaIso(c.Service.EndDateUtc.Value)
+                : null,
             StartDateUtc = c.StartDateUtc,
             StartDateCostaRica = CostaRicaTimeHelper.FormatCostaRicaIso(c.StartDateUtc),
             EndDateUtc = c.EndDateUtc,

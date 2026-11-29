@@ -22,6 +22,8 @@ interface OpportunityDetailDrawerProps {
   onUpdateActivity: (activityId: number, payload: UpdateCommercialActivityPayload) => Promise<void>;
   onCreateContractFromOpportunity?: (opportunityId: number) => void;
   onOpenExistingContract?: (contractId: number) => void;
+  onActivateServiceFromContract?: (contractId: number) => void;
+  onOpenExistingService?: (serviceId: number) => void;
   onClose: () => void;
 }
 
@@ -91,6 +93,8 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
   onUpdateActivity,
   onCreateContractFromOpportunity,
   onOpenExistingContract,
+  onActivateServiceFromContract,
+  onOpenExistingService,
   onClose,
 }) => {
   const { opportunity, clientContacts, contractSummary, activities, stageHistories } = detail;
@@ -510,6 +514,57 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
                         Generar Contrato Comercial →
                       </button>
                     )}
+                  </div>
+                )}
+              </div>
+
+              {/* Estado de Orden de Servicio Contratado (Bloque 3B) */}
+              <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
+                  Servicio Contratado y Ejecución Operativa
+                </h4>
+                {detail.serviceSummary ? (
+                  <div className="p-3.5 rounded-xl bg-[#EEF2FF]/70 border border-indigo-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div>
+                      <span className="font-mono text-[11px] text-[#4F46E5] font-bold block">
+                        {detail.serviceSummary.serviceCode} · {detail.serviceSummary.statusDisplayName}
+                      </span>
+                      <span className="font-bold text-slate-900">
+                        {detail.serviceSummary.description}
+                      </span>
+                      <span className="block text-[11px] text-slate-600 mt-0.5">
+                        Responsable operativo: <strong>{detail.serviceSummary.responsibleName}</strong> · Inicio:{' '}
+                        {formatDateCr(detail.serviceSummary.startDateCostaRica)}
+                      </span>
+                    </div>
+                    {onOpenExistingService && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenExistingService(detail.serviceSummary!.id)}
+                        className="px-3 py-1.5 rounded-lg bg-white border border-indigo-300 text-[#4F46E5] hover:bg-indigo-100 font-semibold text-[11px] transition-colors"
+                      >
+                        Ver Servicio →
+                      </button>
+                    )}
+                  </div>
+                ) : contractSummary?.isAccepted ? (
+                  <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900">
+                    <div className="flex-1 min-w-[220px]">
+                      <strong>Contrato aceptado listo para activación operativa.</strong> Puede registrar y activar la prestación de servicio correspondiente a {contractSummary.contractNumber}.
+                    </div>
+                    {onActivateServiceFromContract && (
+                      <button
+                        type="button"
+                        onClick={() => onActivateServiceFromContract(contractSummary.id)}
+                        className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white font-semibold text-xs shadow-sm hover:opacity-95 whitespace-nowrap transition-all"
+                      >
+                        Activar Servicio Contratado →
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-500">
+                    La orden operativa de servicio (<code className="font-mono">services</code>) se habilita una vez que el contrato comercial haya sido aceptado por el cliente.
                   </div>
                 )}
               </div>

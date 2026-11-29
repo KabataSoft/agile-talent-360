@@ -26,7 +26,19 @@ import { ClientDetailDrawer } from '../components/crm/ClientDetailDrawer';
 
 type StatusFilter = 'all' | 'active' | 'inactive';
 
-export const CrmPage: React.FC = () => {
+interface CrmPageProps {
+  preselectedClientIdToOpen?: number | null;
+  onConsumePreselection?: () => void;
+  onOpenContract?: (contractId: number) => void;
+  onOpenService?: (serviceId: number) => void;
+}
+
+export const CrmPage: React.FC<CrmPageProps> = ({
+  preselectedClientIdToOpen,
+  onConsumePreselection,
+  onOpenContract,
+  onOpenService,
+}) => {
   // Datos principales desde PostgreSQL
   const [clients, setClients] = useState<ClientListItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -106,6 +118,16 @@ export const CrmPage: React.FC = () => {
   useEffect(() => {
     loadClients();
   }, [loadClients]);
+
+  useEffect(() => {
+    if (preselectedClientIdToOpen) {
+      const cliId = preselectedClientIdToOpen;
+      onConsumePreselection?.();
+      fetchClientDetail(cliId)
+        .then((det) => setSelectedClientDetail(det))
+        .catch(() => {});
+    }
+  }, [preselectedClientIdToOpen, onConsumePreselection]);
 
   const requireWriteAuthThen = (action: () => void) => {
     if (hasActiveDemoWriteSession()) {
@@ -827,6 +849,22 @@ export const CrmPage: React.FC = () => {
           onToggleClientStatus={handleToggleStatusInDrawer}
           onCreateContact={handleCreateContactInDrawer}
           onUpdateContact={handleUpdateContactInDrawer}
+          onOpenContract={
+            onOpenContract
+              ? (ctrId) => {
+                  setSelectedClientDetail(null);
+                  onOpenContract(ctrId);
+                }
+              : undefined
+          }
+          onOpenService={
+            onOpenService
+              ? (svcId) => {
+                  setSelectedClientDetail(null);
+                  onOpenService(svcId);
+                }
+              : undefined
+          }
           onClose={() => setSelectedClientDetail(null)}
         />
       )}

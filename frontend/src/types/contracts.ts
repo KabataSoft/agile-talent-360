@@ -73,6 +73,11 @@ export interface ContractListItem {
   operationalServiceId?: number | null;
   operationalServiceCode?: string | null;
   operationalServiceStatus?: string | null;
+  operationalServiceStatusDisplayName?: string | null;
+  operationalServiceDescription?: string | null;
+  operationalServiceResponsibleName?: string | null;
+  operationalServiceStartDateCostaRica?: string | null;
+  operationalServiceEndDateCostaRica?: string | null;
 
   startDateUtc: string;
   startDateCostaRica: string;

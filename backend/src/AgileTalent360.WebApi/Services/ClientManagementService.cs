@@ -172,6 +172,10 @@ public sealed partial class ClientManagementService : IClientManagementService
             .Include(c => c.Contracts)
             .Include(c => c.Services)
                 .ThenInclude(s => s.ServiceCatalogItem)
+            .Include(c => c.Services)
+                .ThenInclude(s => s.Contract)
+            .Include(c => c.Services)
+                .ThenInclude(s => s.Opportunity)
             .Include(c => c.JobPositions)
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
@@ -706,13 +710,28 @@ public sealed partial class ClientManagementService : IClientManagementService
 
         var services = client.Services
             .OrderByDescending(s => s.CreatedAtUtc)
-            .Select(s => new ClientServiceSummaryDto(
-                s.Id,
-                s.ServiceCode,
-                s.ServiceCatalogItem?.Name ?? "Reclutamiento y Selección",
-                s.Description,
-                s.Status,
-                CostaRicaTimeHelper.FormatCostaRicaIso(s.StartDateUtc)))
+            .Select(s =>
+            {
+                var meta = ServiceManagementService.ParseOperationalMetadata(s);
+                var respName = meta.ResponsibleName
+                    ?? s.Opportunity?.ResponsibleName
+                    ?? client.JobPositions.FirstOrDefault(j => j.ServiceId == s.Id)?.ResponsibleName;
+
+                return new ClientServiceSummaryDto(
+                    s.Id,
+                    s.ServiceCode,
+                    s.ServiceCatalogItem?.Name ?? "Reclutamiento y Selección",
+                    meta.CleanDescription,
+                    s.Status,
+                    CostaRicaTimeHelper.FormatCostaRicaIso(s.StartDateUtc),
+                    ServiceManagementService.GetStatusDisplayName(s.Status),
+                    s.EndDateUtc.HasValue ? CostaRicaTimeHelper.FormatCostaRicaIso(s.EndDateUtc.Value) : null,
+                    respName,
+                    s.ContractId,
+                    s.Contract?.ContractNumber,
+                    s.OpportunityId,
+                    s.Opportunity?.OpportunityCode);
+            })
             .ToList();
 
         var vacancies = client.JobPositions

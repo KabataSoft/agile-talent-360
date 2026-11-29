@@ -72,7 +72,14 @@ public sealed record ClientServiceSummaryDto(
     string ServiceTypeName,
     string Description,
     string Status,
-    string StartDateCostaRica);
+    string StartDateCostaRica,
+    string StatusDisplayName = "",
+    string? EndDateCostaRica = null,
+    string? ResponsibleName = null,
+    long? ContractId = null,
+    string? ContractNumber = null,
+    long? OpportunityId = null,
+    string? OpportunityCode = null);
 
 public sealed record ClientVacancySummaryDto(
     long Id,

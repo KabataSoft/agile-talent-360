@@ -4,6 +4,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { CrmPage } from './pages/CrmPage';
 import { OpportunitiesPage } from './pages/OpportunitiesPage';
 import { ContractsPage } from './pages/ContractsPage';
+import { ServicesPage } from './pages/ServicesPage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
 import { ErpPage } from './pages/ErpPage';
 import { AuditPage } from './pages/AuditPage';
@@ -14,8 +15,18 @@ import { fetchHealthCheck } from './services/api';
 
 export const App: React.FC = () => {
   const [currentModule, setCurrentModule] = useState<ModuleId>('inicio');
-  const [preselectedOpportunityForContract, setPreselectedOpportunityForContract] = useState<number | null>(null);
+  const [preselectedClientToOpen, setPreselectedClientToOpen] = useState<number | null>(null);
+  const [preselectedOpportunityToOpen, setPreselectedOpportunityToOpen] = useState<number | null>(
+    null
+  );
+  const [preselectedOpportunityForContract, setPreselectedOpportunityForContract] = useState<
+    number | null
+  >(null);
   const [preselectedContractToOpen, setPreselectedContractToOpen] = useState<number | null>(null);
+  const [preselectedContractForService, setPreselectedContractForService] = useState<
+    number | null
+  >(null);
+  const [preselectedServiceToOpen, setPreselectedServiceToOpen] = useState<number | null>(null);
   const [health, setHealth] = useState<HealthCheckData | null>(null);
   const [isLoadingHealth, setIsLoadingHealth] = useState(false);
 
@@ -37,25 +48,60 @@ export const App: React.FC = () => {
     return () => clearInterval(interval);
   }, [checkHealth]);
 
+  const navigateToClient = useCallback((clientId?: number) => {
+    setPreselectedClientToOpen(clientId ?? null);
+    setCurrentModule('crm');
+  }, []);
+
+  const navigateToOpportunity = useCallback((opportunityId?: number) => {
+    setPreselectedOpportunityToOpen(opportunityId ?? null);
+    setCurrentModule('oportunidades');
+  }, []);
+
+  const navigateToContract = useCallback((contractId: number) => {
+    setPreselectedContractToOpen(contractId);
+    setPreselectedOpportunityForContract(null);
+    setCurrentModule('contratos');
+  }, []);
+
+  const navigateToActivateService = useCallback((contractId: number) => {
+    setPreselectedContractForService(contractId);
+    setPreselectedServiceToOpen(null);
+    setCurrentModule('servicios');
+  }, []);
+
+  const navigateToServiceDetail = useCallback((serviceId: number) => {
+    setPreselectedServiceToOpen(serviceId);
+    setPreselectedContractForService(null);
+    setCurrentModule('servicios');
+  }, []);
+
   const renderModuleContent = () => {
     switch (currentModule) {
       case 'inicio':
         return <DashboardPage onNavigateToModule={setCurrentModule} />;
       case 'crm':
-        return <CrmPage />;
+        return (
+          <CrmPage
+            preselectedClientIdToOpen={preselectedClientToOpen}
+            onConsumePreselection={() => setPreselectedClientToOpen(null)}
+            onOpenContract={navigateToContract}
+            onOpenService={navigateToServiceDetail}
+          />
+        );
       case 'oportunidades':
         return (
           <OpportunitiesPage
+            preselectedOpportunityIdToOpen={preselectedOpportunityToOpen}
+            onConsumePreselection={() => setPreselectedOpportunityToOpen(null)}
             onCreateContractFromOpportunity={(oppId) => {
               setPreselectedOpportunityForContract(oppId);
               setPreselectedContractToOpen(null);
               setCurrentModule('contratos');
             }}
-            onOpenExistingContract={(ctrId) => {
-              setPreselectedContractToOpen(ctrId);
-              setPreselectedOpportunityForContract(null);
-              setCurrentModule('contratos');
-            }}
+            onOpenExistingContract={navigateToContract}
+            onActivateServiceFromContract={navigateToActivateService}
+            onOpenExistingService={navigateToServiceDetail}
           />
         );
       case 'contratos':
@@ -67,8 +113,10 @@ export const App: React.FC = () => {
               setPreselectedOpportunityForContract(null);
               setPreselectedContractToOpen(null);
             }}
-            onNavigateToOpportunities={() => setCurrentModule('oportunidades')}
-            onNavigateToClients={() => setCurrentModule('crm')}
+            onNavigateToOpportunities={navigateToOpportunity}
+            onNavigateToClients={navigateToClient}
+            onActivateServiceFromContract={navigateToActivateService}
+            onOpenExistingService={navigateToServiceDetail}
           />
         );
       case 'talento':
@@ -134,37 +182,22 @@ export const App: React.FC = () => {
           />
         );
       case 'servicios':
+      case 'erp-servicios':
         return (
-          <EmptyModuleState
-            title="Catálogo de Servicios de Talento"
-            phase="Fase 3"
-            description="Administración de líneas de servicio: Headhunting Ejecutivo, Reclutamiento Masivo, Staff Augmentation y Consultoría BPM."
-            plannedFeatures={[
-              'Tarifarios por tipo de posición y nivel de seniority.',
-              'Plazos de garantía por servicio (30 a 90 días).',
-              'SLA contratado por cliente corporativo.',
-              'Historial de servicios prestados por empresa.'
-            ]}
-            dbEntities={['services_catalog', 'service_contracts', 'service_slas']}
+          <ServicesPage
+            preselectedContractIdForActivation={preselectedContractForService}
+            preselectedServiceIdToOpen={preselectedServiceToOpen}
+            onConsumePreselection={() => {
+              setPreselectedContractForService(null);
+              setPreselectedServiceToOpen(null);
+            }}
+            onNavigateToClient={(cliId) => navigateToClient(cliId)}
+            onNavigateToOpportunity={(oppId) => navigateToOpportunity(oppId)}
+            onNavigateToContract={navigateToContract}
           />
         );
       case 'erp':
         return <ErpPage />;
-      case 'erp-servicios':
-        return (
-          <EmptyModuleState
-            title="Servicios Contratados (ERP)"
-            phase="Fase 3"
-            description="Registro y seguimiento de servicios activos contratados por clientes corporativos de Agile Talent Partner S.A."
-            plannedFeatures={[
-              'Órdenes de servicio y fechas de vigencia.',
-              'Condiciones comerciales acordadas (% de fee o tarifa fija).',
-              'Garantías de reposición y estados de entrega.',
-              'Asociación con vacantes y contratos vigentes.'
-            ]}
-            dbEntities={['contracted_services', 'service_orders', 'warranty_terms']}
-          />
-        );
       case 'erp-ingresos':
         return (
           <EmptyModuleState

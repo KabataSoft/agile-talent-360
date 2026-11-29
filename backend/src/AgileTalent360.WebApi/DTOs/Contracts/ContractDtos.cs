@@ -93,10 +93,15 @@ public sealed class ContractListItemDto
     public string ServiceCode { get; init; } = string.Empty;
     public string ServiceName { get; init; } = string.Empty;
 
-    // Servicio operativo contratado (services — preparación para Bloque 3B)
+    // Servicio operativo contratado (services — Bloque 3B)
     public long? OperationalServiceId { get; init; }
     public string? OperationalServiceCode { get; init; }
     public string? OperationalServiceStatus { get; init; }
+    public string? OperationalServiceStatusDisplayName { get; init; }
+    public string? OperationalServiceDescription { get; init; }
+    public string? OperationalServiceResponsibleName { get; init; }
+    public string? OperationalServiceStartDateCostaRica { get; init; }
+    public string? OperationalServiceEndDateCostaRica { get; init; }
 
     public DateTime StartDateUtc { get; init; }
     public string StartDateCostaRica { get; init; } = string.Empty;

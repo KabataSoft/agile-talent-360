@@ -10,6 +10,8 @@ interface ContractDetailDrawerProps {
   onOpenAcceptModal: () => void;
   onNavigateToOpportunity?: (opportunityId: number) => void;
   onNavigateToClient?: (clientId: number) => void;
+  onActivateServiceFromContract?: (contractId: number) => void;
+  onOpenExistingService?: (serviceId: number) => void;
   onClose: () => void;
 }
 
@@ -49,6 +51,8 @@ export const ContractDetailDrawer: React.FC<ContractDetailDrawerProps> = ({
   onOpenAcceptModal,
   onNavigateToOpportunity,
   onNavigateToClient,
+  onActivateServiceFromContract,
+  onOpenExistingService,
   onClose,
 }) => {
   const { contract, auditTrail } = detail;
@@ -215,10 +219,10 @@ export const ContractDetailDrawer: React.FC<ContractDetailDrawerProps> = ({
             </div>
           </div>
 
-          {/* Separación arquitectónica: Catálogo Comercial vs Servicio Operativo (Preparación Bloque 3B) */}
+          {/* Separación arquitectónica: Catálogo Comercial vs Servicio Operativo (Bloque 3B Operativo) */}
           <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Separación Catálogo Comercial vs. Prestación Operativa (Preparación Bloque 3B)
+              Catálogo Comercial vs. Orden de Servicio Contratado (Bloque 3B)
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3.5 rounded-xl bg-[#EEF2FF]/70 border border-indigo-200/70">
@@ -231,35 +235,60 @@ export const ContractDetailDrawer: React.FC<ContractDetailDrawerProps> = ({
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
-                  2. Ejecución de Servicio Contratado (services)
-                </span>
-                {contract.operationalServiceCode ? (
-                  <>
-                    <p className="font-bold text-emerald-700">
-                      {contract.operationalServiceCode} ({contract.operationalServiceStatus})
-                    </p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Servicio operativo activo vinculado.
-                    </p>
-                  </>
-                ) : contract.isAccepted ? (
-                  <>
-                    <p className="font-bold text-amber-800">
-                      Habilitado · Pendiente de Activación (Bloque 3B)
-                    </p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Contrato formalizado; la orden de servicio operativo se gestionará en el Bloque 3B.
-                    </p>
-                  </>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+                    2. Ejecución de Servicio Contratado (services)
+                  </span>
+                  {contract.operationalServiceCode ? (
+                    <>
+                      <p className="font-bold text-emerald-700">
+                        {contract.operationalServiceCode} ({contract.operationalServiceStatusDisplayName || contract.operationalServiceStatus})
+                      </p>
+                      {contract.operationalServiceResponsibleName && (
+                        <p className="text-[11px] text-slate-600 mt-0.5">
+                          Responsable: <strong>{contract.operationalServiceResponsibleName}</strong>
+                        </p>
+                      )}
+                    </>
+                  ) : contract.isAccepted ? (
+                    <>
+                      <p className="font-bold text-amber-800">
+                        Habilitado · Listo para Activación Operativa
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Contrato aceptado; puede generar y activar su orden operativa única en Servicios Contratados.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="font-bold text-slate-600">Bloqueado hasta aceptación</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        No puede activarse ningún servicio sin contrato aceptado.
+                      </p>
+                    </>
+                  )}
+                </div>
+
+                {contract.operationalServiceId && onOpenExistingService ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenExistingService(contract.operationalServiceId!)}
+                    className="self-start px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition-colors"
+                  >
+                    Ver Servicio ({contract.operationalServiceCode}) →
+                  </button>
                 ) : (
-                  <>
-                    <p className="font-bold text-slate-600">Bloqueado hasta aceptación</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      No puede activarse ningún servicio sin contrato aceptado.
-                    </p>
-                  </>
+                  contract.isAccepted &&
+                  onActivateServiceFromContract && (
+                    <button
+                      type="button"
+                      onClick={() => onActivateServiceFromContract(contract.id)}
+                      className="self-start px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white text-[11px] font-semibold shadow-xs hover:opacity-95 transition-all"
+                    >
+                      Activar Servicio Contratado →
+                    </button>
+                  )
                 )}
               </div>
             </div>
@@ -272,7 +301,7 @@ export const ContractDetailDrawer: React.FC<ContractDetailDrawerProps> = ({
                   onClick={() => onNavigateToClient(contract.clientId)}
                   className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
-                  Ir a Clientes ({contract.clientCode}) →
+                  Ir al Cliente ({contract.clientCode}) →
                 </button>
               )}
               {onNavigateToOpportunity && (
@@ -281,7 +310,7 @@ export const ContractDetailDrawer: React.FC<ContractDetailDrawerProps> = ({
                   onClick={() => onNavigateToOpportunity(contract.opportunityId)}
                   className="px-3 py-1.5 rounded-lg bg-[#EEF2FF] text-[#4F46E5] hover:bg-indigo-100 text-xs font-semibold"
                 >
-                  Ir al Embudo Kanban ({contract.opportunityCode}) →
+                  Ir a la Oportunidad ({contract.opportunityCode}) →
                 </button>
               )}
             </div>

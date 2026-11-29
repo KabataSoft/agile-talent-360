@@ -31,8 +31,10 @@ interface ContractsPageProps {
   preselectedOpportunityIdForCreate?: number | null;
   preselectedContractIdToOpen?: number | null;
   onConsumePreselection?: () => void;
-  onNavigateToOpportunities?: () => void;
-  onNavigateToClients?: () => void;
+  onNavigateToOpportunities?: (opportunityId?: number) => void;
+  onNavigateToClients?: (clientId?: number) => void;
+  onActivateServiceFromContract?: (contractId: number) => void;
+  onOpenExistingService?: (serviceId: number) => void;
 }
 
 function formatDateShortCr(iso: string): string {
@@ -53,6 +55,8 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({
   onConsumePreselection,
   onNavigateToOpportunities,
   onNavigateToClients,
+  onActivateServiceFromContract,
+  onOpenExistingService,
 }) => {
   const [catalogs, setCatalogs] = useState<ContractFormCatalogs | null>(null);
   const [contracts, setContracts] = useState<ContractListItem[]>([]);
@@ -742,6 +746,26 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({
                               Aceptar
                             </button>
                           )}
+
+                          {ctr.isAccepted && ctr.operationalServiceId && onOpenExistingService && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenExistingService(ctr.operationalServiceId!)}
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100 font-semibold text-[11px] font-mono transition-colors"
+                            >
+                              {ctr.operationalServiceCode}
+                            </button>
+                          )}
+
+                          {ctr.isAccepted && !ctr.operationalServiceId && onActivateServiceFromContract && (
+                            <button
+                              type="button"
+                              onClick={() => onActivateServiceFromContract(ctr.id)}
+                              className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white font-semibold text-[11px] shadow-xs hover:opacity-95 transition-all"
+                            >
+                              Activar Servicio
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -828,9 +852,37 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({
           }}
           onOpenAcceptModal={() => setAcceptingDetail(selectedDetail)}
           onNavigateToOpportunity={
-            onNavigateToOpportunities ? () => onNavigateToOpportunities() : undefined
+            onNavigateToOpportunities
+              ? (oppId) => {
+                  setSelectedDetail(null);
+                  onNavigateToOpportunities(oppId);
+                }
+              : undefined
           }
-          onNavigateToClient={onNavigateToClients ? () => onNavigateToClients() : undefined}
+          onNavigateToClient={
+            onNavigateToClients
+              ? (cliId) => {
+                  setSelectedDetail(null);
+                  onNavigateToClients(cliId);
+                }
+              : undefined
+          }
+          onActivateServiceFromContract={
+            onActivateServiceFromContract
+              ? (ctrId) => {
+                  setSelectedDetail(null);
+                  onActivateServiceFromContract(ctrId);
+                }
+              : undefined
+          }
+          onOpenExistingService={
+            onOpenExistingService
+              ? (svcId) => {
+                  setSelectedDetail(null);
+                  onOpenExistingService(svcId);
+                }
+              : undefined
+          }
           onClose={() => setSelectedDetail(null)}
         />
       )}

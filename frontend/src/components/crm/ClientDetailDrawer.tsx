@@ -14,6 +14,8 @@ interface ClientDetailDrawerProps {
   onToggleClientStatus: (nextActive: boolean) => Promise<void>;
   onCreateContact: (payload: CreateClientContactPayload) => Promise<void>;
   onUpdateContact: (contactId: number, payload: UpdateClientContactPayload) => Promise<void>;
+  onOpenContract?: (contractId: number) => void;
+  onOpenService?: (serviceId: number) => void;
   onClose: () => void;
 }
 
@@ -46,6 +48,8 @@ export const ClientDetailDrawer: React.FC<ClientDetailDrawerProps> = ({
   onToggleClientStatus,
   onCreateContact,
   onUpdateContact,
+  onOpenContract,
+  onOpenService,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<DetailTab>('general');
@@ -566,10 +570,10 @@ export const ClientDetailDrawer: React.FC<ClientDetailDrawerProps> = ({
                 )}
               </div>
 
-              {/* Contratos y Servicios */}
+              {/* Contratos Comerciales */}
               <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
-                  Contratos y Servicios Formalizados ({client.commercialHistory.contracts.length})
+                  Contratos Comerciales ({client.commercialHistory.contracts.length})
                 </h4>
                 {client.commercialHistory.contracts.length === 0 ? (
                   <p className="text-xs text-slate-400">Sin contratos registrados todavía.</p>
@@ -584,9 +588,72 @@ export const ClientDetailDrawer: React.FC<ClientDetailDrawerProps> = ({
                             Estado: {ctr.status} {ctr.isAccepted ? '(Aceptado por cliente)' : ''}
                           </span>
                         </div>
-                        <span className="font-bold text-slate-900 whitespace-nowrap">
-                          {formatCurrency(ctr.agreedAmount, ctr.currency)}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-900 whitespace-nowrap">
+                            {formatCurrency(ctr.agreedAmount, ctr.currency)}
+                          </span>
+                          {onOpenContract && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenContract(ctr.id)}
+                              className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-[#4F46E5] hover:bg-indigo-50"
+                            >
+                              Ver →
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Servicios Contratados y Ejecución Operativa (Bloque 3B) */}
+              <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+                  Servicios Contratados y Ejecución Operativa ({client.commercialHistory.services.length})
+                </h4>
+                {client.commercialHistory.services.length === 0 ? (
+                  <p className="text-xs text-slate-400">
+                    Sin servicios operativos activados todavía para esta cuenta.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {client.commercialHistory.services.map((svc) => (
+                      <div
+                        key={svc.id}
+                        className="p-3 rounded-xl bg-[#EEF2FF]/50 border border-indigo-200/70 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono text-[11px] font-bold text-[#4F46E5]">
+                              {svc.serviceCode}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white border border-indigo-200 text-slate-700">
+                              {svc.statusDisplayName || svc.status}
+                            </span>
+                            {svc.contractNumber && (
+                              <span className="font-mono text-[10px] text-emerald-700">
+                                {svc.contractNumber}
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-bold text-slate-900 mt-0.5">{svc.description}</p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            {svc.serviceTypeName}
+                            {svc.responsibleName ? ` · Resp.: ${svc.responsibleName}` : ''} · Inicio:{' '}
+                            {formatDateShort(svc.startDateCostaRica)}
+                          </p>
+                        </div>
+                        {onOpenService && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenService(svc.id)}
+                            className="px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-[#4F46E5] hover:bg-indigo-100 font-semibold text-[11px] shrink-0"
+                          >
+                            Ver Servicio →
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>

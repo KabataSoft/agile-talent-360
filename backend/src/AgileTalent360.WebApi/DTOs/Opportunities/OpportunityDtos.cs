@@ -121,6 +121,10 @@ public sealed class OpportunityCardDto
     public bool IsContractAccepted { get; init; }
     public string? ContractNumber { get; init; }
 
+    public long? OperationalServiceId { get; init; }
+    public string? OperationalServiceCode { get; init; }
+    public string? OperationalServiceStatus { get; init; }
+
     public int TotalActivitiesCount { get; init; }
     public int PendingActivitiesCount { get; init; }
     public int OverdueActivitiesCount { get; init; }
@@ -154,6 +158,19 @@ public sealed class OpportunityContractSummaryDto
     public bool IsAccepted { get; init; }
     public string? AcceptedByClientContact { get; init; }
     public string? AcceptedAtCostaRica { get; init; }
+}
+
+public sealed class OpportunityOperationalServiceSummaryDto
+{
+    public long Id { get; init; }
+    public string ServiceCode { get; init; } = string.Empty;
+    public string CatalogName { get; init; } = string.Empty;
+    public string Description { get; init; } = string.Empty;
+    public string Status { get; init; } = string.Empty;
+    public string StatusDisplayName { get; init; } = string.Empty;
+    public string ResponsibleName { get; init; } = string.Empty;
+    public string StartDateCostaRica { get; init; } = string.Empty;
+    public string? EndDateCostaRica { get; init; }
 }
 
 public sealed class CommercialActivityDto
@@ -196,6 +213,7 @@ public sealed class OpportunityDetailDto
     public OpportunityCardDto Opportunity { get; init; } = new();
     public IReadOnlyList<OpportunityClientContactSummaryDto> ClientContacts { get; init; } = Array.Empty<OpportunityClientContactSummaryDto>();
     public OpportunityContractSummaryDto? ContractSummary { get; init; }
+    public OpportunityOperationalServiceSummaryDto? ServiceSummary { get; init; }
     public IReadOnlyList<CommercialActivityDto> Activities { get; init; } = Array.Empty<CommercialActivityDto>();
     public IReadOnlyList<OpportunityStageHistoryDto> StageHistories { get; init; } = Array.Empty<OpportunityStageHistoryDto>();
 }

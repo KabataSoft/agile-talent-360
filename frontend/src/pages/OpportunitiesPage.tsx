@@ -57,13 +57,21 @@ function formatShortCrDate(iso: string): string {
 }
 
 interface OpportunitiesPageProps {
+  preselectedOpportunityIdToOpen?: number | null;
+  onConsumePreselection?: () => void;
   onCreateContractFromOpportunity?: (opportunityId: number) => void;
   onOpenExistingContract?: (contractId: number) => void;
+  onActivateServiceFromContract?: (contractId: number) => void;
+  onOpenExistingService?: (serviceId: number) => void;
 }
 
 export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({
+  preselectedOpportunityIdToOpen,
+  onConsumePreselection,
   onCreateContractFromOpportunity,
   onOpenExistingContract,
+  onActivateServiceFromContract,
+  onOpenExistingService,
 }) => {
   // Catálogos y datos del tablero desde PostgreSQL
   const [catalogs, setCatalogs] = useState<OpportunityFormCatalogs | null>(null);
@@ -171,6 +179,16 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({
   useEffect(() => {
     loadBoard();
   }, [loadBoard]);
+
+  useEffect(() => {
+    if (preselectedOpportunityIdToOpen) {
+      const oppId = preselectedOpportunityIdToOpen;
+      onConsumePreselection?.();
+      fetchOpportunityDetail(oppId)
+        .then((det) => setSelectedDetail(det))
+        .catch(() => {});
+    }
+  }, [preselectedOpportunityIdToOpen, onConsumePreselection]);
 
   const requireWriteAuthThen = (action: () => void) => {
     if (hasActiveDemoWriteSession()) {
@@ -1080,6 +1098,22 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({
           onUpdateActivity={handleUpdateActivityInDrawer}
           onCreateContractFromOpportunity={onCreateContractFromOpportunity}
           onOpenExistingContract={onOpenExistingContract}
+          onActivateServiceFromContract={
+            onActivateServiceFromContract
+              ? (ctrId) => {
+                  setSelectedDetail(null);
+                  onActivateServiceFromContract(ctrId);
+                }
+              : undefined
+          }
+          onOpenExistingService={
+            onOpenExistingService
+              ? (svcId) => {
+                  setSelectedDetail(null);
+                  onOpenExistingService(svcId);
+                }
+              : undefined
+          }
           onClose={() => setSelectedDetail(null)}
         />
       )}

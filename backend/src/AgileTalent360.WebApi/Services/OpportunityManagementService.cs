@@ -230,6 +230,7 @@ public sealed partial class OpportunityManagementService : IOpportunityManagemen
                 .ThenInclude(c => c.Contacts)
             .Include(o => o.ServiceCatalogItem)
             .Include(o => o.Contract)
+            .Include(o => o.Service)
             .Include(o => o.Activities)
             .OrderByDescending(o => o.CreatedAtUtc)
             .ThenByDescending(o => o.Id)
@@ -340,6 +341,8 @@ public sealed partial class OpportunityManagementService : IOpportunityManagemen
                 .ThenInclude(c => c.Contacts)
             .Include(o => o.ServiceCatalogItem)
             .Include(o => o.Contract)
+            .Include(o => o.Service!)
+                .ThenInclude(s => s.ServiceCatalogItem)
             .Include(o => o.Activities)
             .Include(o => o.StageHistories)
             .FirstOrDefaultAsync(o => o.Id == id, cancellationToken)
@@ -381,6 +384,28 @@ public sealed partial class OpportunityManagementService : IOpportunityManagemen
             };
         }
 
+        OpportunityOperationalServiceSummaryDto? serviceSummary = null;
+        if (opportunity.Service is not null)
+        {
+            var parsedSvc = ServiceManagementService.ParseOperationalMetadata(opportunity.Service);
+            serviceSummary = new OpportunityOperationalServiceSummaryDto
+            {
+                Id = opportunity.Service.Id,
+                ServiceCode = opportunity.Service.ServiceCode,
+                CatalogName = opportunity.Service.ServiceCatalogItem?.Name
+                    ?? opportunity.ServiceCatalogItem?.Name
+                    ?? "Reclutamiento y Selección",
+                Description = parsedSvc.CleanDescription,
+                Status = opportunity.Service.Status,
+                StatusDisplayName = ServiceManagementService.GetStatusDisplayName(opportunity.Service.Status),
+                ResponsibleName = parsedSvc.ResponsibleName ?? opportunity.ResponsibleName,
+                StartDateCostaRica = CostaRicaTimeHelper.FormatCostaRicaIso(opportunity.Service.StartDateUtc),
+                EndDateCostaRica = opportunity.Service.EndDateUtc.HasValue
+                    ? CostaRicaTimeHelper.FormatCostaRicaIso(opportunity.Service.EndDateUtc.Value)
+                    : null
+            };
+        }
+
         // Ordenar actividades: primero pendientes/vencidas por fecha más próxima, luego completadas más recientes
         var activities = opportunity.Activities
             .OrderBy(a => a.IsCompleted ? 1 : 0)
@@ -413,6 +438,7 @@ public sealed partial class OpportunityManagementService : IOpportunityManagemen
             Opportunity = card,
             ClientContacts = clientContacts,
             ContractSummary = contractSummary,
+            ServiceSummary = serviceSummary,
             Activities = activities,
             StageHistories = histories
         };
@@ -1095,6 +1121,9 @@ public sealed partial class OpportunityManagementService : IOpportunityManagemen
             HasContract = o.Contract is not null,
             IsContractAccepted = isContractAccepted,
             ContractNumber = o.Contract?.ContractNumber,
+            OperationalServiceId = o.Service?.Id,
+            OperationalServiceCode = o.Service?.ServiceCode,
+            OperationalServiceStatus = o.Service?.Status,
             TotalActivitiesCount = o.Activities.Count,
             PendingActivitiesCount = uncompletedActivities.Count,
             OverdueActivitiesCount = overdueCount,

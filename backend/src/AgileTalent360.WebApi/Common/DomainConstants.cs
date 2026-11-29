@@ -59,6 +59,18 @@ public static class ServiceStatuses
     public const string EnEjecucion = "EnEjecucion";
     public const string Finalizado = "Finalizado";
     public const string Suspendido = "Suspendido";
+
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        PendienteActivacion,
+        Activo,
+        EnEjecucion,
+        Finalizado,
+        Suspendido
+    };
+
+    public static bool IsValid(string? status) =>
+        !string.IsNullOrWhiteSpace(status) && Supported.Contains(status);
 }
 
 public static class JobPositionStatuses

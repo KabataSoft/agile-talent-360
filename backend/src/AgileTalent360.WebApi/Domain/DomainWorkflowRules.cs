@@ -100,7 +100,36 @@ public static class DomainWorkflowRules
         string description,
         bool isSynthetic = false)
     {
+        return RegisterOrActivateServiceFromAcceptedContract(
+            contract,
+            serviceCode,
+            description,
+            ServiceStatuses.Activo,
+            contract?.StartDateUtc ?? DateTime.UtcNow,
+            contract?.EndDateUtc,
+            isSynthetic);
+    }
+
+    public static Service RegisterOrActivateServiceFromAcceptedContract(
+        Contract contract,
+        string serviceCode,
+        string description,
+        string initialStatus,
+        DateTime startDateUtc,
+        DateTime? endDateUtc,
+        bool isSynthetic = false)
+    {
         ArgumentNullException.ThrowIfNull(contract);
+
+        if (string.IsNullOrWhiteSpace(serviceCode))
+        {
+            throw new InvalidOperationException("El código operativo del servicio es obligatorio.");
+        }
+
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            throw new InvalidOperationException("La descripción operativa del servicio contratado es obligatoria.");
+        }
 
         if (!contract.IsAccepted || contract.Status != ContractStatuses.Aceptado || !contract.AcceptedAtUtc.HasValue)
         {
@@ -108,10 +137,26 @@ public static class DomainWorkflowRules
                 "No se puede generar ni activar un servicio mientras el contrato no haya sido aceptado y formalizado.");
         }
 
+        if (initialStatus != ServiceStatuses.PendienteActivacion &&
+            initialStatus != ServiceStatuses.Activo)
+        {
+            throw new InvalidOperationException(
+                $"El estado inicial '{initialStatus}' no es válido para una nueva orden de servicio. Utilice 'PendienteActivacion' o 'Activo'.");
+        }
+
         if (contract.Service is not null)
         {
             throw new InvalidOperationException(
                 "Este contrato ya cuenta con un servicio asociado. No se permiten servicios duplicados para la misma oportunidad/contrato.");
+        }
+
+        var normalizedStartUtc = CostaRicaTimeHelper.EnsureUtc(startDateUtc);
+        var normalizedEndUtc = CostaRicaTimeHelper.EnsureUtc(endDateUtc);
+
+        if (normalizedEndUtc.HasValue && normalizedEndUtc.Value < normalizedStartUtc)
+        {
+            throw new InvalidOperationException(
+                "La fecha prevista de finalización del servicio no puede ser anterior a su fecha de inicio.");
         }
 
         var service = new Service
@@ -123,15 +168,94 @@ public static class DomainWorkflowRules
             Contract = contract,
             ServiceCatalogItemId = contract.ServiceCatalogItemId,
             Description = description.Trim(),
-            Status = ServiceStatuses.Activo,
-            StartDateUtc = CostaRicaTimeHelper.EnsureUtc(contract.StartDateUtc),
-            EndDateUtc = CostaRicaTimeHelper.EnsureUtc(contract.EndDateUtc),
+            Status = initialStatus,
+            StartDateUtc = normalizedStartUtc,
+            EndDateUtc = normalizedEndUtc,
             IsSyntheticData = isSynthetic,
             CreatedAtUtc = DateTime.UtcNow
         };
 
         contract.Service = service;
         return service;
+    }
+
+    public static IReadOnlyList<string> GetAllowedNextServiceStatuses(string currentStatus) =>
+        currentStatus switch
+        {
+            ServiceStatuses.PendienteActivacion => new[]
+            {
+                ServiceStatuses.Activo,
+                ServiceStatuses.Suspendido
+            },
+            ServiceStatuses.Activo => new[]
+            {
+                ServiceStatuses.EnEjecucion,
+                ServiceStatuses.Suspendido,
+                ServiceStatuses.Finalizado
+            },
+            ServiceStatuses.EnEjecucion => new[]
+            {
+                ServiceStatuses.Finalizado,
+                ServiceStatuses.Suspendido
+            },
+            ServiceStatuses.Suspendido => new[]
+            {
+                ServiceStatuses.Activo,
+                ServiceStatuses.EnEjecucion,
+                ServiceStatuses.Finalizado
+            },
+            ServiceStatuses.Finalizado => Array.Empty<string>(),
+            _ => Array.Empty<string>()
+        };
+
+    public static void TransitionServiceStatus(
+        Service service,
+        string targetStatus,
+        string? notes = null)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+
+        if (!ServiceStatuses.IsValid(targetStatus))
+        {
+            throw new InvalidOperationException(
+                $"El estado '{targetStatus}' no es compatible con los estados permitidos del servicio contratado.");
+        }
+
+        if (string.Equals(service.Status, targetStatus, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"El servicio {service.ServiceCode} ya se encuentra en el estado '{targetStatus}'.");
+        }
+
+        if (service.Status == ServiceStatuses.Finalizado)
+        {
+            throw new InvalidOperationException(
+                $"El servicio {service.ServiceCode} ya se encuentra Finalizado y su cierre operativo es definitivo.");
+        }
+
+        var allowed = GetAllowedNextServiceStatuses(service.Status);
+        if (!allowed.Contains(targetStatus, StringComparer.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Transición no permitida para el servicio {service.ServiceCode}: no se puede pasar directamente de '{service.Status}' a '{targetStatus}'.");
+        }
+
+        if ((targetStatus == ServiceStatuses.Suspendido || targetStatus == ServiceStatuses.Finalizado) &&
+            (string.IsNullOrWhiteSpace(notes) || notes.Trim().Length < 5))
+        {
+            var actionLabel = targetStatus == ServiceStatuses.Suspendido ? "suspender" : "finalizar";
+            throw new InvalidOperationException(
+                $"Para {actionLabel} el servicio {service.ServiceCode} es obligatorio registrar una nota o justificación operativa (mínimo 5 caracteres).");
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        service.Status = targetStatus;
+        service.UpdatedAtUtc = nowUtc;
+
+        if (targetStatus == ServiceStatuses.Finalizado && !service.EndDateUtc.HasValue)
+        {
+            service.EndDateUtc = nowUtc >= service.StartDateUtc ? nowUtc : service.StartDateUtc;
+        }
     }
 
     public static JobApplicationHistory TransitionApplicationStatus(

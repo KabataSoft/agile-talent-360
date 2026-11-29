@@ -66,7 +66,7 @@ export const navItems: NavItem[] = [
     phase: 'Fase 3',
     isImplementedInPhase1: false,
     subItems: [
-      { id: 'erp-servicios', label: 'Servicios contratados', phase: 'Fase 3', statusText: 'En desarrollo' },
+      { id: 'erp-servicios', label: 'Servicios contratados', phase: 'Bloque 3B', statusText: 'Operativo' },
       { id: 'erp-ingresos', label: 'Ingresos', phase: 'Fase 3', statusText: 'En desarrollo' },
       { id: 'erp-gastos', label: 'Gastos', phase: 'Fase 3', statusText: 'En desarrollo' },
       { id: 'erp-rentabilidad', label: 'Rentabilidad', phase: 'Fase 3', statusText: 'En desarrollo' },
