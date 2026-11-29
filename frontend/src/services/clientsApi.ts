@@ -50,7 +50,7 @@ export function clearDemoWriteSession(): void {
   }
 }
 
-function buildWriteHeaders(): Record<string, string> {
+export function buildWriteHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
@@ -73,7 +73,7 @@ function buildWriteHeaders(): Record<string, string> {
   return headers;
 }
 
-async function parseResponseOrThrow<T>(response: Response): Promise<T> {
+export async function parseResponseOrThrow<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let errorBody: { code?: string; message?: string } | null = null;
     try {

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { MainLayout } from './components/layout/MainLayout';
 import { DashboardPage } from './pages/DashboardPage';
 import { CrmPage } from './pages/CrmPage';
+import { OpportunitiesPage } from './pages/OpportunitiesPage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
 import { ErpPage } from './pages/ErpPage';
 import { AuditPage } from './pages/AuditPage';
@@ -40,20 +41,7 @@ export const App: React.FC = () => {
       case 'crm':
         return <CrmPage />;
       case 'oportunidades':
-        return (
-          <EmptyModuleState
-            title="Oportunidades Comerciales"
-            phase="Fase 2"
-            description="Embudo comercial de atracción de clientes y cotizaciones de servicios para Agile Talent Partner S.A."
-            plannedFeatures={[
-              'Pipeline de cotizaciones y propuestas enviadas.',
-              'Tasa de conversión de oportunidades a contratos firmados.',
-              'Asignación de ejecutivos comerciales por cuenta.',
-              'Métricas de valor estimado del pipeline en USD y CRC.'
-            ]}
-            dbEntities={['commercial_opportunities', 'proposals', 'client_leads']}
-          />
-        );
+        return <OpportunitiesPage />;
       case 'talento':
         return <RecruitmentPage />;
       case 'talento-vacantes':
