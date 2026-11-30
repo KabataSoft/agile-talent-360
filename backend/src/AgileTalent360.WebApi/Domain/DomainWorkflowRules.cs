@@ -258,6 +258,50 @@ public static class DomainWorkflowRules
         }
     }
 
+    public static IReadOnlyList<string> GetAllowedNextApplicationStages(string currentStatus) =>
+        currentStatus switch
+        {
+            JobApplicationStatuses.Postulado => new[]
+            {
+                JobApplicationStatuses.FiltroCurricular,
+                JobApplicationStatuses.EnEntrevistas,
+                JobApplicationStatuses.Descartado
+            },
+            JobApplicationStatuses.FiltroCurricular => new[]
+            {
+                JobApplicationStatuses.EnEntrevistas,
+                JobApplicationStatuses.Referencias,
+                JobApplicationStatuses.Descartado
+            },
+            JobApplicationStatuses.EnEntrevistas => new[]
+            {
+                JobApplicationStatuses.Referencias,
+                JobApplicationStatuses.TernaFinal,
+                JobApplicationStatuses.OfertaPresentada,
+                JobApplicationStatuses.Descartado
+            },
+            JobApplicationStatuses.Referencias => new[]
+            {
+                JobApplicationStatuses.TernaFinal,
+                JobApplicationStatuses.OfertaPresentada,
+                JobApplicationStatuses.Descartado
+            },
+            JobApplicationStatuses.TernaFinal => new[]
+            {
+                JobApplicationStatuses.OfertaPresentada,
+                JobApplicationStatuses.Contratado,
+                JobApplicationStatuses.Descartado
+            },
+            JobApplicationStatuses.OfertaPresentada => new[]
+            {
+                JobApplicationStatuses.Contratado,
+                JobApplicationStatuses.Descartado
+            },
+            JobApplicationStatuses.Contratado => Array.Empty<string>(),
+            JobApplicationStatuses.Descartado => Array.Empty<string>(),
+            _ => Array.Empty<string>()
+        };
+
     public static JobApplicationHistory TransitionApplicationStatus(
         JobApplication application,
         string newStatus,
@@ -269,12 +313,39 @@ public static class DomainWorkflowRules
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        if (newStatus == JobApplicationStatuses.Descartado && string.IsNullOrWhiteSpace(discardReason))
+        if (!JobApplicationStatuses.IsValid(newStatus))
         {
-            throw new InvalidOperationException("Debe indicar una observación o motivo al descartar una postulación.");
+            throw new InvalidOperationException(
+                $"La etapa '{newStatus}' no pertenece al catálogo válido de etapas de selección (selection_stages).");
         }
 
         var previousStatus = application.Status;
+        if (string.Equals(previousStatus, newStatus, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"La postulación ya se encuentra actualmente en la etapa '{newStatus}'.");
+        }
+
+        if (JobApplicationStatuses.IsTerminal(previousStatus))
+        {
+            throw new InvalidOperationException(
+                $"La postulación se encuentra en etapa terminal '{previousStatus}' y no admite nuevas transiciones de selección.");
+        }
+
+        var allowedNext = GetAllowedNextApplicationStages(previousStatus);
+        if (!allowedNext.Contains(newStatus, StringComparer.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Transición de etapa no permitida: no es válido pasar de '{previousStatus}' directamente a '{newStatus}'.");
+        }
+
+        if (newStatus == JobApplicationStatuses.Descartado &&
+            (string.IsNullOrWhiteSpace(discardReason) || discardReason.Trim().Length < 5))
+        {
+            throw new InvalidOperationException(
+                "Es obligatorio registrar un motivo explícito (mínimo 5 caracteres) al descartar una postulación.");
+        }
+
         var nowUtc = DateTime.UtcNow;
 
         application.Status = newStatus;

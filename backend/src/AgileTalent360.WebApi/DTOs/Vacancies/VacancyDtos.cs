@@ -172,17 +172,33 @@ public sealed class VacancyApplicationSummaryDto
     public string CandidateFullName { get; init; } = string.Empty;
     public string CandidateEmail { get; init; } = string.Empty;
     public string? CandidatePhone { get; init; }
+    public string CandidateLocation { get; init; } = string.Empty;
     public string? CandidateHeadline { get; init; }
+    public string? CandidateSkills { get; init; }
+    public decimal? CandidateExpectedSalary { get; init; }
+    public string CandidateExpectedSalaryCurrency { get; init; } = CurrencyCodes.CRC;
+    public bool CandidateIsAvailable { get; init; }
     public string Status { get; init; } = string.Empty;
     public string StatusDisplayName { get; init; } = string.Empty;
     public string StageCode { get; init; } = string.Empty;
     public string StageName { get; init; } = string.Empty;
     public int StageProgressPercentage { get; init; }
+    public bool IsTerminalStage { get; init; }
+    public IReadOnlyList<string> AllowedNextStageCodes { get; init; } = Array.Empty<string>();
     public string ApplicationDateCostaRica { get; init; } = string.Empty;
     public int InterviewsCount { get; init; }
+    public string AlignmentDecision { get; init; } = ProfileAlignmentDecisions.PendienteRevision;
+    public string AlignmentDecisionDisplayName { get; init; } = string.Empty;
+    public string? ReviewedByName { get; init; }
+    public string? ReviewedAtDate { get; init; }
+    public string? ExperienceNotes { get; init; }
+    public string? SkillsEvaluation { get; init; }
     public string? DiscardReason { get; init; }
     public string? Observations { get; init; }
+    public bool IsBaselineBti29 { get; init; }
     public bool IsSyntheticData { get; init; }
+    public IReadOnlyList<AgileTalent360.WebApi.DTOs.Candidates.ApplicationStageHistoryItemDto> StageHistories { get; init; }
+        = Array.Empty<AgileTalent360.WebApi.DTOs.Candidates.ApplicationStageHistoryItemDto>();
 }
 
 public sealed class VacancyAuditEntryDto

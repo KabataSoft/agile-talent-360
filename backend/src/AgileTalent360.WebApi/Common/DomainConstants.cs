@@ -135,6 +135,43 @@ public static class JobApplicationStatuses
     public const string OfertaPresentada = "OfertaPresentada";
     public const string Contratado = "Contratado";
     public const string Descartado = "Descartado";
+
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Postulado,
+        FiltroCurricular,
+        EnEntrevistas,
+        Referencias,
+        TernaFinal,
+        OfertaPresentada,
+        Contratado,
+        Descartado
+    };
+
+    public static bool IsValid(string? status) =>
+        !string.IsNullOrWhiteSpace(status) && Supported.Contains(status);
+
+    public static bool IsTerminal(string? status) =>
+        status == Contratado || status == Descartado;
+}
+
+public static class ProfileAlignmentDecisions
+{
+    public const string PendienteRevision = "PendienteRevision";
+    public const string CumpleRequisitos = "CumpleRequisitos";
+    public const string CumpleParcialmente = "CumpleParcialmente";
+    public const string NoCumplePerfil = "NoCumplePerfil";
+
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        PendienteRevision,
+        CumpleRequisitos,
+        CumpleParcialmente,
+        NoCumplePerfil
+    };
+
+    public static bool IsValid(string? code) =>
+        !string.IsNullOrWhiteSpace(code) && Supported.Contains(code);
 }
 
 public static class InterviewStatuses

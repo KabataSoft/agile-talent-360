@@ -6,6 +6,7 @@ import { OpportunitiesPage } from './pages/OpportunitiesPage';
 import { ContractsPage } from './pages/ContractsPage';
 import { ServicesPage } from './pages/ServicesPage';
 import { VacanciesPage } from './pages/VacanciesPage';
+import { CandidatesPage } from './pages/CandidatesPage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
 import { ErpPage } from './pages/ErpPage';
 import { AuditPage } from './pages/AuditPage';
@@ -32,6 +33,9 @@ export const App: React.FC = () => {
     number | null
   >(null);
   const [preselectedVacancyToOpen, setPreselectedVacancyToOpen] = useState<number | null>(null);
+  const [preselectedCandidateToOpen, setPreselectedCandidateToOpen] = useState<number | null>(
+    null
+  );
   const [health, setHealth] = useState<HealthCheckData | null>(null);
   const [isLoadingHealth, setIsLoadingHealth] = useState(false);
 
@@ -93,6 +97,11 @@ export const App: React.FC = () => {
     setCurrentModule('talento-vacantes');
   }, []);
 
+  const navigateToCandidateDetail = useCallback((candidateId: number) => {
+    setPreselectedCandidateToOpen(candidateId);
+    setCurrentModule('talento-candidatos');
+  }, []);
+
   const renderModuleContent = () => {
     switch (currentModule) {
       case 'inicio':
@@ -147,6 +156,7 @@ export const App: React.FC = () => {
               setPreselectedServiceForVacancy(null);
               setPreselectedVacancyToOpen(null);
             }}
+            onNavigateToCandidate={navigateToCandidateDetail}
             onNavigateToClient={(cliId) => navigateToClient(cliId)}
             onNavigateToService={navigateToServiceDetail}
             onNavigateToContract={navigateToContract}
@@ -154,17 +164,11 @@ export const App: React.FC = () => {
         );
       case 'talento-candidatos':
         return (
-          <EmptyModuleState
-            title="Base Central de Candidatos"
-            phase="Fase 2"
-            description="Repositorio de talento humano con búsqueda por competencias, experiencia profesional e historial de postulaciones."
-            plannedFeatures={[
-              'Búsqueda avanzada por tecnologías y stack técnico.',
-              'Historial de postulaciones y evaluaciones previas.',
-              'Pretensiones salariales y disponibilidad inmediata.',
-              'Adjuntos de currículum vítae y perfiles profesionales.'
-            ]}
-            dbEntities={['candidates', 'candidate_profiles', 'resumes']}
+          <CandidatesPage
+            preselectedCandidateIdToOpen={preselectedCandidateToOpen}
+            onConsumePreselection={() => setPreselectedCandidateToOpen(null)}
+            onNavigateToVacancy={navigateToVacancyDetail}
+            onNavigateToClient={(cliId) => navigateToClient(cliId)}
           />
         );
       case 'talento-entrevistas':

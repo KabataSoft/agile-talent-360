@@ -155,17 +155,32 @@ export interface VacancyApplicationSummary {
   candidateFullName: string;
   candidateEmail: string;
   candidatePhone?: string | null;
+  candidateLocation: string;
   candidateHeadline?: string | null;
+  candidateSkills?: string | null;
+  candidateExpectedSalary?: number | null;
+  candidateExpectedSalaryCurrency: string;
+  candidateIsAvailable: boolean;
   status: string;
   statusDisplayName: string;
   stageCode: string;
   stageName: string;
   stageProgressPercentage: number;
+  isTerminalStage: boolean;
+  allowedNextStageCodes: string[];
   applicationDateCostaRica: string;
   interviewsCount: number;
+  alignmentDecision: string;
+  alignmentDecisionDisplayName: string;
+  reviewedByName?: string | null;
+  reviewedAtDate?: string | null;
+  experienceNotes?: string | null;
+  skillsEvaluation?: string | null;
   discardReason?: string | null;
   observations?: string | null;
+  isBaselineBti29: boolean;
   isSyntheticData: boolean;
+  stageHistories: import('./candidates').ApplicationStageHistoryItem[];
 }
 
 export interface VacancyAuditEntry {

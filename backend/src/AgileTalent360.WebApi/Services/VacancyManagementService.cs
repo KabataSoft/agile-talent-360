@@ -375,42 +375,74 @@ public sealed partial class VacancyManagementService : IVacancyManagementService
             .Include(j => j.Applications)
                 .ThenInclude(a => a.CurrentSelectionStage)
             .Include(j => j.Applications)
+                .ThenInclude(a => a.Histories)
+                    .ThenInclude(h => h.SelectionStage)
+            .Include(j => j.Applications)
                 .ThenInclude(a => a.Interviews)
             .FirstOrDefaultAsync(j => j.Id == id, cancellationToken)
             ?? throw new DomainNotFoundException($"No se encontró ninguna vacante registrada con el identificador #{id}.");
 
         var mappedVacancy = MapToItemDto(entity, nowUtc);
+        var jobClosedOrCancelled = JobPositionStatuses.IsClosedOrCancelled(entity.Status);
 
         var applications = entity.Applications
             .OrderByDescending(a => a.CurrentSelectionStage?.ProgressPercentage ?? 0)
             .ThenByDescending(a => a.ApplicationDateUtc)
-            .Select(a => new VacancyApplicationSummaryDto
+            .Select(a =>
             {
-                Id = a.Id,
-                CandidateId = a.CandidateId,
-                CandidateCode = a.Candidate?.CandidateCode ?? $"CAND-{a.CandidateId}",
-                CandidateFullName = a.Candidate?.FullName ?? "Candidato registrado",
-                CandidateEmail = a.Candidate?.Email ?? string.Empty,
-                CandidatePhone = a.Candidate?.Phone,
-                CandidateHeadline = a.Candidate?.Headline,
-                Status = a.Status,
-                StatusDisplayName = GetApplicationStatusDisplayName(a.Status),
-                StageCode = a.CurrentSelectionStage?.StageCode ?? a.Status,
-                StageName = a.CurrentSelectionStage?.StageName ?? GetApplicationStatusDisplayName(a.Status),
-                StageProgressPercentage = a.CurrentSelectionStage?.ProgressPercentage ?? 0,
-                ApplicationDateCostaRica = CostaRicaTimeHelper.FormatCostaRicaIso(a.ApplicationDateUtc),
-                InterviewsCount = a.Interviews.Count,
-                DiscardReason = a.DiscardReason,
-                Observations = a.Observations,
-                IsSyntheticData = a.IsSyntheticData
+                var evalMeta = CandidateAndApplicationService.ParseSkillsEvaluationMetadata(a.SkillsEvaluation);
+                var candCode = a.Candidate?.CandidateCode ?? $"CAND-{a.CandidateId}";
+                var isBaselineApp =
+                    entity.JobCode.StartsWith("VAC-DEMO-", StringComparison.OrdinalIgnoreCase) &&
+                    candCode.StartsWith("CAN-DEMO-", StringComparison.OrdinalIgnoreCase) &&
+                    a.Id <= 15;
+
+                return new VacancyApplicationSummaryDto
+                {
+                    Id = a.Id,
+                    CandidateId = a.CandidateId,
+                    CandidateCode = candCode,
+                    CandidateFullName = a.Candidate?.FullName ?? "Candidato registrado",
+                    CandidateEmail = a.Candidate?.Email ?? string.Empty,
+                    CandidatePhone = a.Candidate?.Phone,
+                    CandidateLocation = a.Candidate?.Location ?? string.Empty,
+                    CandidateHeadline = a.Candidate?.Headline,
+                    CandidateSkills = a.Candidate?.Skills,
+                    CandidateExpectedSalary = a.Candidate?.ExpectedSalary,
+                    CandidateExpectedSalaryCurrency = a.Candidate?.ExpectedSalaryCurrency ?? CurrencyCodes.CRC,
+                    CandidateIsAvailable = a.Candidate?.IsAvailable ?? true,
+                    Status = a.Status,
+                    StatusDisplayName = GetApplicationStatusDisplayName(a.Status),
+                    StageCode = a.CurrentSelectionStage?.StageCode ?? a.Status,
+                    StageName = a.CurrentSelectionStage?.StageName ?? GetApplicationStatusDisplayName(a.Status),
+                    StageProgressPercentage = a.CurrentSelectionStage?.ProgressPercentage ?? 0,
+                    IsTerminalStage = JobApplicationStatuses.IsTerminal(a.Status),
+                    AllowedNextStageCodes = jobClosedOrCancelled
+                        ? Array.Empty<string>()
+                        : DomainWorkflowRules.GetAllowedNextApplicationStages(a.Status),
+                    ApplicationDateCostaRica = CostaRicaTimeHelper.FormatCostaRicaIso(a.ApplicationDateUtc),
+                    InterviewsCount = a.Interviews.Count,
+                    AlignmentDecision = evalMeta.AlignmentDecision,
+                    AlignmentDecisionDisplayName = CandidateAndApplicationService.GetAlignmentDecisionDisplayName(evalMeta.AlignmentDecision),
+                    ReviewedByName = evalMeta.ReviewedByName,
+                    ReviewedAtDate = evalMeta.ReviewedAtDate,
+                    ExperienceNotes = a.ExperienceNotes,
+                    SkillsEvaluation = evalMeta.CleanSkillsEvaluation,
+                    DiscardReason = a.DiscardReason,
+                    Observations = a.Observations,
+                    IsBaselineBti29 = isBaselineApp,
+                    IsSyntheticData = a.IsSyntheticData,
+                    StageHistories = CandidateAndApplicationService.MapStageHistories(a.Histories)
+                };
             })
             .ToList();
 
+        var appAuditPrefix = $"{entity.JobCode}:";
         var auditEntries = await _dbContext.AuditLogs
             .AsNoTracking()
             .Where(l =>
-                l.EntityName == nameof(JobPosition) &&
-                l.EntityId == entity.JobCode)
+                (l.EntityName == nameof(JobPosition) && l.EntityId == entity.JobCode) ||
+                (l.EntityName == nameof(JobApplication) && l.EntityId != null && l.EntityId.StartsWith(appAuditPrefix)))
             .OrderByDescending(l => l.Timestamp)
             .ThenByDescending(l => l.Id)
             .Take(40)

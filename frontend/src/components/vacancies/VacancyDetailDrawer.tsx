@@ -2,11 +2,14 @@ import React, { useEffect, useState } from 'react';
 import {
   ReopenVacancyPayload,
   TransitionVacancyStatusPayload,
+  VacancyApplicationSummary,
   VacancyDetail,
   VacancyStatusCode,
   VacancyStatusDefinition,
 } from '../../types/vacancies';
 import { formatMoneyByCurrency } from '../opportunities/OpportunityDetailDrawer';
+import { getAlignmentBadgeStyle } from '../candidates/ApplicationEvaluationAndStageModal';
+import { getStageBadgeStyle } from '../candidates/CandidateDetailDrawer';
 
 interface VacancyDetailDrawerProps {
   detail: VacancyDetail;
@@ -16,6 +19,9 @@ interface VacancyDetailDrawerProps {
   onEditVacancy: () => void;
   onTransitionStatus: (payload: TransitionVacancyStatusPayload) => Promise<void>;
   onReopenVacancy: (payload: ReopenVacancyPayload) => Promise<void>;
+  onOpenCreateApplication?: () => void;
+  onManageApplication?: (app: VacancyApplicationSummary) => void;
+  onNavigateToCandidate?: (candidateId: number) => void;
   onNavigateToClient?: (clientId: number) => void;
   onNavigateToService?: (serviceId: number) => void;
   onNavigateToContract?: (contractId: number) => void;
@@ -124,6 +130,9 @@ export const VacancyDetailDrawer: React.FC<VacancyDetailDrawerProps> = ({
   onEditVacancy,
   onTransitionStatus,
   onReopenVacancy,
+  onOpenCreateApplication,
+  onManageApplication,
+  onNavigateToCandidate,
   onNavigateToClient,
   onNavigateToService,
   onNavigateToContract,
@@ -680,52 +689,132 @@ export const VacancyDetailDrawer: React.FC<VacancyDetailDrawerProps> = ({
                     Postulaciones Asociadas en PostgreSQL ({applications.length})
                   </h3>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    Consulta en tiempo real de <code className="font-mono">job_applications</code>,{' '}
-                    <code className="font-mono">candidates</code> y{' '}
-                    <code className="font-mono">selection_stages</code>. La administración completa
-                    de candidatos y postulaciones corresponde al Bloque 4B.
+                    Gestión integrada con <code className="font-mono">candidates</code>,{' '}
+                    <code className="font-mono">job_applications</code> y{' '}
+                    <code className="font-mono">selection_stages</code>. Las entrevistas detalladas
+                    corresponden al Bloque 4C.
                   </p>
                 </div>
+
+                {(vacancy.status === 'Activa' || vacancy.status === 'EnEvaluacion') &&
+                  onOpenCreateApplication && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isWriteAuthorized) {
+                          onRequireWriteAuth();
+                          return;
+                        }
+                        onOpenCreateApplication();
+                      }}
+                      className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white text-xs font-bold shadow-xs hover:opacity-95"
+                    >
+                      + Postular candidato
+                    </button>
+                  )}
               </div>
 
               {applications.length === 0 ? (
                 <div className="p-5 rounded-xl bg-slate-50 border border-slate-200/80 text-center text-xs text-slate-500">
                   Esta vacante aún no registra postulaciones asociadas en{' '}
-                  <code className="font-mono">job_applications</code>.
+                  <code className="font-mono">job_applications</code>. Utilice{' '}
+                  <strong>+ Postular candidato</strong> para vincular perfiles disponibles.
                 </div>
               ) : (
-                <div className="space-y-2.5">
-                  {applications.map((app) => (
-                    <div
-                      key={app.id}
-                      className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
-                            {app.candidateCode}
-                          </span>
-                          <span className="font-bold text-slate-900">{app.candidateFullName}</span>
-                        </div>
-                        <p className="text-[11px] text-slate-500">
-                          {app.candidateHeadline || app.candidateEmail} · Postulación:{' '}
-                          {formatCrDate(app.applicationDateCostaRica)} · Entrevistas:{' '}
-                          {app.interviewsCount}
-                        </p>
-                        {app.discardReason && (
-                          <p className="text-[11px] text-rose-600">
-                            Motivo descarte: {app.discardReason}
-                          </p>
-                        )}
-                      </div>
+                <div className="space-y-3">
+                  {applications.map((app) => {
+                    const stBadge = getStageBadgeStyle(app.stageCode);
+                    const alBadge = getAlignmentBadgeStyle(app.alignmentDecision);
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200">
-                          {app.stageName} ({app.stageProgressPercentage}%)
-                        </span>
+                    return (
+                      <div
+                        key={app.id}
+                        className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-2.5 text-xs"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                          <div className="space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
+                                {app.candidateCode}
+                              </span>
+                              <span className="font-bold text-slate-900">
+                                {app.candidateFullName}
+                              </span>
+                              {app.isBaselineBti29 && (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-100 text-sky-800">
+                                  Base BTI29
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-500">
+                              {app.candidateHeadline || app.candidateEmail} · Postulación:{' '}
+                              {formatCrDate(app.applicationDateCostaRica)} · Entrevistas:{' '}
+                              {app.interviewsCount}
+                            </p>
+                            {app.candidateSkills && (
+                              <p className="text-[11px] text-slate-600">
+                                <strong>Competencias:</strong> {app.candidateSkills}
+                              </p>
+                            )}
+                            {app.skillsEvaluation && (
+                              <p className="text-[11px] text-slate-700">
+                                <strong>Evaluación manual:</strong> {app.skillsEvaluation}
+                              </p>
+                            )}
+                            {app.discardReason && (
+                              <p className="text-[11px] text-rose-600 font-medium">
+                                Motivo descarte: {app.discardReason}
+                              </p>
+                            )}
+                          </div>
+
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border shrink-0 ${stBadge.pill}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${stBadge.dot}`} />
+                            {app.stageName} ({app.stageProgressPercentage}%)
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${alBadge.pill}`}
+                            >
+                              <span className={`w-1.5 h-1.5 rounded-full ${alBadge.dot}`} />
+                              {app.alignmentDecisionDisplayName}
+                            </span>
+
+                            {onNavigateToCandidate && (
+                              <button
+                                type="button"
+                                onClick={() => onNavigateToCandidate(app.candidateId)}
+                                className="text-[11px] font-semibold text-[#4F46E5] hover:underline"
+                              >
+                                Expediente candidato →
+                              </button>
+                            )}
+                          </div>
+
+                          {onManageApplication && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!isWriteAuthorized) {
+                                  onRequireWriteAuth();
+                                  return;
+                                }
+                                onManageApplication(app);
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-[#090A1A] text-white text-[11px] font-semibold hover:bg-slate-800"
+                            >
+                              Evaluar / Cambiar etapa
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

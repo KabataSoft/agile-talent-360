@@ -30,11 +30,32 @@ import {
   getVacancyStatusStyle,
   VacancyDetailDrawer,
 } from '../components/vacancies/VacancyDetailDrawer';
+import {
+  CandidateFormCatalogs,
+  CandidateListItem,
+  CreateApplicationPayload,
+  EvaluateApplicationProfilePayload,
+  TransitionApplicationStagePayload,
+} from '../types/candidates';
+import {
+  createApplication,
+  evaluateApplicationProfile,
+  fetchCandidateCatalogs,
+  fetchCandidates,
+  transitionApplicationStage,
+} from '../services/candidatesApi';
+import { CreateApplicationModal } from '../components/candidates/CreateApplicationModal';
+import {
+  ApplicationEvaluationAndStageModal,
+  EvaluatableApplicationTarget,
+} from '../components/candidates/ApplicationEvaluationAndStageModal';
+import { VacancyApplicationSummary } from '../types/vacancies';
 
 interface VacanciesPageProps {
   preselectedServiceIdForCreate?: number | null;
   preselectedVacancyIdToOpen?: number | null;
   onConsumePreselection?: () => void;
+  onNavigateToCandidate?: (candidateId: number) => void;
   onNavigateToClient?: (clientId: number) => void;
   onNavigateToService?: (serviceId: number) => void;
   onNavigateToContract?: (contractId: number) => void;
@@ -57,6 +78,7 @@ export const VacanciesPage: React.FC<VacanciesPageProps> = ({
   preselectedServiceIdForCreate,
   preselectedVacancyIdToOpen,
   onConsumePreselection,
+  onNavigateToCandidate,
   onNavigateToClient,
   onNavigateToService,
   onNavigateToContract,
@@ -115,6 +137,14 @@ export const VacanciesPage: React.FC<VacanciesPageProps> = ({
   const [createServicePreselectId, setCreateServicePreselectId] = useState<number | null>(null);
   const [editingVacancy, setEditingVacancy] = useState<VacancyListItem | null>(null);
   const [selectedDetail, setSelectedDetail] = useState<VacancyDetail | null>(null);
+
+  // Integración Bloque 4B: postulaciones, etapas y evaluación manual desde el expediente de vacante
+  const [candidateCatalogs, setCandidateCatalogs] = useState<CandidateFormCatalogs | null>(null);
+  const [availableCandidates, setAvailableCandidates] = useState<CandidateListItem[]>([]);
+  const [showCreateAppModal, setShowCreateAppModal] = useState(false);
+  const [evalModalTarget, setEvalModalTarget] = useState<EvaluatableApplicationTarget | null>(
+    null
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -283,6 +313,106 @@ export const VacanciesPage: React.FC<VacanciesPageProps> = ({
     const reopened = await reopenVacancy(selectedDetail.vacancy.id, payload);
     setSelectedDetail(reopened);
     await Promise.all([loadVacancies(), loadCatalogs()]);
+  };
+
+  const ensureCandidateIntegrationCatalogs = async () => {
+    const [catData, candList] = await Promise.all([
+      fetchCandidateCatalogs(),
+      fetchCandidates({ isAvailable: true, page: 1, pageSize: 100 }),
+    ]);
+    setCandidateCatalogs(catData);
+    setAvailableCandidates(candList.items);
+  };
+
+  const handleOpenPostulateFromVacancy = async () => {
+    await ensureCandidateIntegrationCatalogs();
+    setShowCreateAppModal(true);
+  };
+
+  const handleOpenEvaluateFromVacancy = async (app: VacancyApplicationSummary) => {
+    if (!selectedDetail) return;
+    if (!candidateCatalogs) {
+      await ensureCandidateIntegrationCatalogs();
+    }
+    setEvalModalTarget({
+      id: app.id,
+      jobCode: selectedDetail.vacancy.jobCode,
+      jobTitle: selectedDetail.vacancy.title,
+      clientName: selectedDetail.vacancy.clientName,
+      jobRequirements: selectedDetail.vacancy.requirements,
+      candidateCode: app.candidateCode,
+      candidateFullName: app.candidateFullName,
+      candidateHeadline: app.candidateHeadline,
+      candidateSkills: app.candidateSkills,
+      status: app.status,
+      stageName: app.stageName,
+      stageProgressPercentage: app.stageProgressPercentage,
+      isTerminalStage: app.isTerminalStage,
+      allowedNextStageCodes: app.allowedNextStageCodes,
+      alignmentDecision: app.alignmentDecision,
+      alignmentDecisionDisplayName: app.alignmentDecisionDisplayName,
+      reviewedByName: app.reviewedByName,
+      reviewedAtDate: app.reviewedAtDate,
+      experienceNotes: app.experienceNotes,
+      skillsEvaluation: app.skillsEvaluation,
+      observations: app.observations,
+      discardReason: app.discardReason,
+      stageHistories: app.stageHistories,
+    });
+  };
+
+  const handleCreateApplicationFromVacancy = async (payload: CreateApplicationPayload) => {
+    const createdApp = await createApplication(payload);
+    await loadVacancies();
+    if (selectedDetail) {
+      const refreshed = await fetchVacancyDetail(selectedDetail.vacancy.id);
+      setSelectedDetail(refreshed);
+    }
+    setBanner({
+      type: 'success',
+      message: `Candidato ${createdApp.candidateCode} («${createdApp.candidateFullName}») asociado a la vacante ${createdApp.jobCode}.`,
+    });
+  };
+
+  const handleSaveEvaluationFromVacancy = async (
+    applicationId: number,
+    payload: EvaluateApplicationProfilePayload
+  ) => {
+    const updatedApp = await evaluateApplicationProfile(applicationId, payload);
+    if (selectedDetail) {
+      const refreshed = await fetchVacancyDetail(selectedDetail.vacancy.id);
+      setSelectedDetail(refreshed);
+    }
+    setEvalModalTarget((prev) =>
+      prev && prev.id === applicationId
+        ? {
+            ...prev,
+            alignmentDecision: updatedApp.alignmentDecision,
+            alignmentDecisionDisplayName: updatedApp.alignmentDecisionDisplayName,
+            reviewedByName: updatedApp.reviewedByName,
+            reviewedAtDate: updatedApp.reviewedAtDate,
+            experienceNotes: updatedApp.experienceNotes,
+            skillsEvaluation: updatedApp.skillsEvaluation,
+            observations: updatedApp.observations,
+          }
+        : prev
+    );
+  };
+
+  const handleTransitionStageFromVacancy = async (
+    applicationId: number,
+    payload: TransitionApplicationStagePayload
+  ) => {
+    const updatedApp = await transitionApplicationStage(applicationId, payload);
+    await loadVacancies();
+    if (selectedDetail) {
+      const refreshed = await fetchVacancyDetail(selectedDetail.vacancy.id);
+      setSelectedDetail(refreshed);
+    }
+    setBanner({
+      type: 'success',
+      message: `Postulación de ${updatedApp.candidateFullName} avanzada a «${updatedApp.stageName}» (${updatedApp.stageProgressPercentage}%).`,
+    });
   };
 
   const clearAllFilters = () => {
@@ -1009,10 +1139,49 @@ export const VacanciesPage: React.FC<VacanciesPageProps> = ({
           }}
           onTransitionStatus={handleTransitionStatus}
           onReopenVacancy={handleReopenVacancy}
+          onOpenCreateApplication={handleOpenPostulateFromVacancy}
+          onManageApplication={handleOpenEvaluateFromVacancy}
+          onNavigateToCandidate={
+            onNavigateToCandidate
+              ? (candId) => {
+                  setSelectedDetail(null);
+                  onNavigateToCandidate(candId);
+                }
+              : undefined
+          }
           onNavigateToClient={onNavigateToClient}
           onNavigateToService={onNavigateToService}
           onNavigateToContract={onNavigateToContract}
           onClose={() => setSelectedDetail(null)}
+        />
+      )}
+
+      {/* Modal integrado Bloque 4B: Postular candidato desde el expediente de la vacante */}
+      {showCreateAppModal && selectedDetail && candidateCatalogs && (
+        <CreateApplicationModal
+          openVacancies={candidateCatalogs.openVacancies}
+          availableCandidates={availableCandidates}
+          recruiters={candidateCatalogs.recruiters}
+          alignmentDecisions={candidateCatalogs.alignmentDecisions}
+          fixedVacancyId={selectedDetail.vacancy.id}
+          existingCandidateIdsOnVacancy={selectedDetail.applications.map(
+            (a) => a.candidateId
+          )}
+          onSubmitApplication={handleCreateApplicationFromVacancy}
+          onClose={() => setShowCreateAppModal(false)}
+        />
+      )}
+
+      {/* Modal integrado Bloque 4B: Evaluación manual y etapa de postulación */}
+      {evalModalTarget && candidateCatalogs && (
+        <ApplicationEvaluationAndStageModal
+          target={evalModalTarget}
+          selectionStages={candidateCatalogs.selectionStages}
+          alignmentDecisions={candidateCatalogs.alignmentDecisions}
+          recruiters={candidateCatalogs.recruiters}
+          onSaveEvaluation={handleSaveEvaluationFromVacancy}
+          onTransitionStage={handleTransitionStageFromVacancy}
+          onClose={() => setEvalModalTarget(null)}
         />
       )}
 
