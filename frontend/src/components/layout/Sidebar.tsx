@@ -45,7 +45,7 @@ export const navItems: NavItem[] = [
     phase: 'Fase 2',
     isImplementedInPhase1: false,
     subItems: [
-      { id: 'talento-vacantes', label: 'Vacantes', phase: 'Fase 2', statusText: 'En desarrollo' },
+      { id: 'talento-vacantes', label: 'Vacantes', phase: '', statusText: 'Operativo' },
       { id: 'talento-candidatos', label: 'Candidatos', phase: 'Fase 2', statusText: 'En desarrollo' },
       { id: 'talento-entrevistas', label: 'Entrevistas', phase: 'Fase 2', statusText: 'En desarrollo' },
       { id: 'talento-seguimiento', label: 'Seguimiento', phase: 'Fase 2', statusText: 'En desarrollo' },
@@ -417,9 +417,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                 <span className="truncate">{sub.label}</span>
                               </div>
 
-                              <span className="text-[8.5px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300/90 border border-amber-500/20 shrink-0 ml-1">
-                                {sub.phase}
-                              </span>
+                              {sub.phase && (
+                                <span className="text-[8.5px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300/90 border border-amber-500/20 shrink-0 ml-1">
+                                  {sub.phase}
+                                </span>
+                              )}
                             </button>
                           );
                         })}

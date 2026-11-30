@@ -5,6 +5,7 @@ import { CrmPage } from './pages/CrmPage';
 import { OpportunitiesPage } from './pages/OpportunitiesPage';
 import { ContractsPage } from './pages/ContractsPage';
 import { ServicesPage } from './pages/ServicesPage';
+import { VacanciesPage } from './pages/VacanciesPage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
 import { ErpPage } from './pages/ErpPage';
 import { AuditPage } from './pages/AuditPage';
@@ -27,6 +28,10 @@ export const App: React.FC = () => {
     number | null
   >(null);
   const [preselectedServiceToOpen, setPreselectedServiceToOpen] = useState<number | null>(null);
+  const [preselectedServiceForVacancy, setPreselectedServiceForVacancy] = useState<
+    number | null
+  >(null);
+  const [preselectedVacancyToOpen, setPreselectedVacancyToOpen] = useState<number | null>(null);
   const [health, setHealth] = useState<HealthCheckData | null>(null);
   const [isLoadingHealth, setIsLoadingHealth] = useState(false);
 
@@ -76,6 +81,18 @@ export const App: React.FC = () => {
     setCurrentModule('servicios');
   }, []);
 
+  const navigateToVacancyDetail = useCallback((vacancyId: number) => {
+    setPreselectedVacancyToOpen(vacancyId);
+    setPreselectedServiceForVacancy(null);
+    setCurrentModule('talento-vacantes');
+  }, []);
+
+  const navigateToCreateVacancyForService = useCallback((serviceId: number) => {
+    setPreselectedServiceForVacancy(serviceId);
+    setPreselectedVacancyToOpen(null);
+    setCurrentModule('talento-vacantes');
+  }, []);
+
   const renderModuleContent = () => {
     switch (currentModule) {
       case 'inicio':
@@ -123,17 +140,16 @@ export const App: React.FC = () => {
         return <RecruitmentPage />;
       case 'talento-vacantes':
         return (
-          <EmptyModuleState
-            title="Gestión de Vacantes"
-            phase="Fase 2"
-            description="Administración de posiciones abiertas, perfiles de puesto, bandas salariales y requerimientos técnicos en Costa Rica."
-            plannedFeatures={[
-              'Creación y publicación de ofertas de empleo.',
-              'Definición de habilidades clave y nivel de inglés requerido.',
-              'Asignación de reclutador responsable por vacante.',
-              'Control de estados: Borrador, Publicada, En Entrevistas, Cubierta.'
-            ]}
-            dbEntities={['job_positions', 'job_categories', 'skill_tags']}
+          <VacanciesPage
+            preselectedServiceIdForCreate={preselectedServiceForVacancy}
+            preselectedVacancyIdToOpen={preselectedVacancyToOpen}
+            onConsumePreselection={() => {
+              setPreselectedServiceForVacancy(null);
+              setPreselectedVacancyToOpen(null);
+            }}
+            onNavigateToClient={(cliId) => navigateToClient(cliId)}
+            onNavigateToService={navigateToServiceDetail}
+            onNavigateToContract={navigateToContract}
           />
         );
       case 'talento-candidatos':
@@ -194,6 +210,8 @@ export const App: React.FC = () => {
             onNavigateToClient={(cliId) => navigateToClient(cliId)}
             onNavigateToOpportunity={(oppId) => navigateToOpportunity(oppId)}
             onNavigateToContract={navigateToContract}
+            onOpenVacancy={navigateToVacancyDetail}
+            onCreateVacancyForService={navigateToCreateVacancyForService}
           />
         );
       case 'erp':

@@ -17,6 +17,8 @@ interface ServiceDetailDrawerProps {
   onNavigateToClient?: (clientId: number) => void;
   onNavigateToOpportunity?: (opportunityId: number) => void;
   onNavigateToContract?: (contractId: number) => void;
+  onOpenVacancy?: (vacancyId: number) => void;
+  onCreateVacancyForService?: (serviceId: number) => void;
   onClose: () => void;
 }
 
@@ -92,6 +94,8 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
   onNavigateToClient,
   onNavigateToOpportunity,
   onNavigateToContract,
+  onOpenVacancy,
+  onCreateVacancyForService,
   onClose,
 }) => {
   const { service, clientContacts, linkedVacancies, auditTrail } = detail;
@@ -472,22 +476,34 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
             )}
           </div>
 
-          {/* 4. Relación Preparada con Vacantes (job_positions.ServiceId — Próximos Bloques) */}
+          {/* 4. Vacantes Operativas Asociadas (job_positions.ServiceId — Bloque 4A) */}
           <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Vacantes Asociadas a esta Orden (<code className="font-mono">job_positions</code>:{' '}
                 {linkedVacancies.length})
               </h4>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#EEF2FF] text-[#6366F1]">
-                Enlace ServiceId preparado
-              </span>
+              {(service.status === 'Activo' || service.status === 'EnEjecucion') &&
+              onCreateVacancyForService ? (
+                <button
+                  type="button"
+                  onClick={() => onCreateVacancyForService(service.id)}
+                  className="px-3 py-1 rounded-xl text-[11px] font-semibold bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200 hover:bg-indigo-100 transition-colors"
+                >
+                  + Abrir vacante para este servicio
+                </button>
+              ) : (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#EEF2FF] text-[#6366F1]">
+                  Relación ServiceId activa
+                </span>
+              )}
             </div>
 
             {linkedVacancies.length === 0 ? (
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 leading-relaxed">
-                <strong>Sin vacantes generadas automáticamente.</strong> La relación relacional{' '}
-                <code className="font-mono">job_positions.ServiceId</code> ya está preparada para enlazar los puestos de reclutamiento que se abran en los siguientes bloques operativos.
+                <strong>Sin vacantes abiertas aún para este servicio.</strong> Desde el módulo{' '}
+                <strong>Procesos de talento → Vacantes</strong> puede abrir posiciones operativas
+                vinculadas a esta orden.
               </div>
             ) : (
               <div className="space-y-2">
@@ -506,9 +522,20 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
                         {vac.responsibleName}
                       </p>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EEF2FF] text-[#4F46E5]">
-                      {vac.status}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EEF2FF] text-[#4F46E5]">
+                        {vac.status === 'EnEvaluacion' ? 'En evaluación' : vac.status}
+                      </span>
+                      {onOpenVacancy && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenVacancy(vac.id)}
+                          className="text-[11px] font-semibold text-[#4F46E5] hover:underline"
+                        >
+                          Ver →
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

@@ -308,4 +308,123 @@ public static class DomainWorkflowRules
         application.Histories.Add(history);
         return history;
     }
+
+    public static void ValidateServiceForVacancy(Service service, long expectedClientId)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+
+        if (service.ClientId != expectedClientId)
+        {
+            throw new InvalidOperationException(
+                $"El servicio {service.ServiceCode} pertenece a otra empresa cliente y no puede asociarse a esta vacante.");
+        }
+
+        if (!ServiceStatuses.CanReceiveVacancies(service.Status))
+        {
+            throw new InvalidOperationException(
+                $"El servicio {service.ServiceCode} se encuentra en estado '{service.Status}' y no está habilitado para abrir nuevas vacantes. Debe estar 'Activo' o 'EnEjecucion'.");
+        }
+    }
+
+    public static IReadOnlyList<string> GetAllowedNextJobPositionStatuses(string currentStatus) =>
+        currentStatus switch
+        {
+            JobPositionStatuses.Borrador => new[]
+            {
+                JobPositionStatuses.Activa,
+                JobPositionStatuses.Cancelada
+            },
+            JobPositionStatuses.Activa => new[]
+            {
+                JobPositionStatuses.EnEvaluacion,
+                JobPositionStatuses.Cerrada,
+                JobPositionStatuses.Cancelada
+            },
+            JobPositionStatuses.EnEvaluacion => new[]
+            {
+                JobPositionStatuses.Activa,
+                JobPositionStatuses.Cerrada,
+                JobPositionStatuses.Cancelada
+            },
+            JobPositionStatuses.Cerrada => Array.Empty<string>(),
+            JobPositionStatuses.Cancelada => Array.Empty<string>(),
+            _ => Array.Empty<string>()
+        };
+
+    public static void TransitionJobPositionStatus(
+        JobPosition jobPosition,
+        string targetStatus,
+        string? notes = null)
+    {
+        ArgumentNullException.ThrowIfNull(jobPosition);
+
+        if (!JobPositionStatuses.IsValid(targetStatus))
+        {
+            throw new InvalidOperationException(
+                $"El estado '{targetStatus}' no pertenece a los estados permitidos de vacantes en PostgreSQL.");
+        }
+
+        if (string.Equals(jobPosition.Status, targetStatus, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"La vacante {jobPosition.JobCode} ya se encuentra en el estado '{targetStatus}'.");
+        }
+
+        if (JobPositionStatuses.IsClosedOrCancelled(jobPosition.Status))
+        {
+            throw new InvalidOperationException(
+                $"La vacante {jobPosition.JobCode} se encuentra '{jobPosition.Status}' y no puede modificarse arbitrariamente sin ejecutar una acción formal de reapertura.");
+        }
+
+        var allowed = GetAllowedNextJobPositionStatuses(jobPosition.Status);
+        if (!allowed.Contains(targetStatus, StringComparer.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Transición no permitida para la vacante {jobPosition.JobCode}: no se puede pasar directamente de '{jobPosition.Status}' a '{targetStatus}'.");
+        }
+
+        if (JobPositionStatuses.IsClosedOrCancelled(targetStatus) &&
+            (string.IsNullOrWhiteSpace(notes) || notes.Trim().Length < 5))
+        {
+            var actionVerb = targetStatus == JobPositionStatuses.Cerrada ? "cerrar" : "cancelar";
+            throw new InvalidOperationException(
+                $"Para {actionVerb} la vacante {jobPosition.JobCode} es obligatorio registrar una nota o justificación operativa (mínimo 5 caracteres).");
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        jobPosition.Status = targetStatus;
+        jobPosition.UpdatedAtUtc = nowUtc;
+
+        if (JobPositionStatuses.IsClosedOrCancelled(targetStatus))
+        {
+            jobPosition.ClosedAtUtc = nowUtc >= jobPosition.OpenedAtUtc ? nowUtc : jobPosition.OpenedAtUtc;
+        }
+        else
+        {
+            jobPosition.ClosedAtUtc = null;
+        }
+    }
+
+    public static void ReopenJobPosition(
+        JobPosition jobPosition,
+        string reopeningReason)
+    {
+        ArgumentNullException.ThrowIfNull(jobPosition);
+
+        if (!JobPositionStatuses.IsClosedOrCancelled(jobPosition.Status))
+        {
+            throw new InvalidOperationException(
+                $"La acción formal de reapertura solo aplica a vacantes 'Cerrada' o 'Cancelada'. Estado actual de {jobPosition.JobCode}: '{jobPosition.Status}'.");
+        }
+
+        if (string.IsNullOrWhiteSpace(reopeningReason) || reopeningReason.Trim().Length < 5)
+        {
+            throw new InvalidOperationException(
+                $"Para reabrir formalmente la vacante {jobPosition.JobCode} es obligatorio indicar el motivo de reapertura (mínimo 5 caracteres).");
+        }
+
+        jobPosition.Status = JobPositionStatuses.Activa;
+        jobPosition.ClosedAtUtc = null;
+        jobPosition.UpdatedAtUtc = DateTime.UtcNow;
+    }
 }

@@ -38,7 +38,7 @@ public class SystemInfoController : ControllerBase
             Country = _config["SystemInfo:Country"] ?? "Costa Rica",
             Version = _config["SystemInfo:Version"] ?? "1.1.0-fase2-bloque1",
             Environment = _config["SystemInfo:Environment"] ?? "Development",
-            Phase = "Bloque 3B: Servicios Contratados y Activación Operativa (CRM + Contratos + Servicios)",
+            Phase = "Bloque 4A: Gestión Funcional de Vacantes y Responsables de Reclutamiento",
             DefaultCurrency = CurrencyCodes.Default,
             SupportedCurrencies = CurrencyCodes.Supported,
             ServerTimeUtc = nowUtc.ToString("o"),
@@ -49,7 +49,7 @@ public class SystemInfoController : ControllerBase
                 new { Id = "dashboard", Name = "Dashboard Corporativo", Status = "Activo", Description = "Métricas y KPIs iniciales para gerencia y reclutamiento." },
                 new { Id = "crm", Name = "CRM (Clientes, Oportunidades y Contratos)", Status = "Activo (Bloques 2A, 2B y 3A)", Description = "Gestión real de clientes, contactos, embudo Kanban y formalización contractual." },
                 new { Id = "services", Name = "Servicios Contratados y Activación Operativa", Status = "Activo (Bloque 3B)", Description = "Activación controlada desde contratos aceptados, seguimiento de estados y responsable operativo." },
-                new { Id = "recruitment", Name = "Reclutamiento y Selección", Status = "Modelo de Datos Activo (Relación ServiceId Preparada)", Description = "Vacantes, candidatos multi-postulación, entrevistas y decisiones." },
+                new { Id = "recruitment", Name = "Reclutamiento y Selección", Status = "Vacantes Operativas (Bloque 4A)", Description = "Gestión funcional de vacantes, plazos en Costa Rica, carga por reclutador y consulta de postulaciones." },
                 new { Id = "bpm", Name = "BPM (Referencias Académicas Separadas)", Status = "Referencia Aislada Activa", Description = "Referencia Taller 2 (As-Is 4.985 min / To-Be 3.315 min / -33,5 %) separada de operación." },
                 new { Id = "erp", Name = "ERP Ligero (Ingresos y Gastos)", Status = "Planificado (Fase 3)", Description = "Control de rentabilidad por colocación y servicios de consultoría." },
                 new { Id = "audit", Name = "Auditoría y Trazabilidad", Status = "Activo (Transaccional e Inmutable)", Description = "Registro atómico e inmutable de operaciones y actores." }

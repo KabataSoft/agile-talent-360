@@ -69,8 +69,17 @@ public static class ServiceStatuses
         Suspendido
     };
 
+    public static readonly IReadOnlySet<string> EligibleForNewVacancies = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Activo,
+        EnEjecucion
+    };
+
     public static bool IsValid(string? status) =>
         !string.IsNullOrWhiteSpace(status) && Supported.Contains(status);
+
+    public static bool CanReceiveVacancies(string? status) =>
+        !string.IsNullOrWhiteSpace(status) && EligibleForNewVacancies.Contains(status);
 }
 
 public static class JobPositionStatuses
@@ -80,6 +89,21 @@ public static class JobPositionStatuses
     public const string EnEvaluacion = "EnEvaluacion";
     public const string Cerrada = "Cerrada";
     public const string Cancelada = "Cancelada";
+
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Borrador,
+        Activa,
+        EnEvaluacion,
+        Cerrada,
+        Cancelada
+    };
+
+    public static bool IsValid(string? status) =>
+        !string.IsNullOrWhiteSpace(status) && Supported.Contains(status);
+
+    public static bool IsClosedOrCancelled(string? status) =>
+        status == Cerrada || status == Cancelada;
 }
 
 public static class JobPositionPriorities
@@ -88,6 +112,17 @@ public static class JobPositionPriorities
     public const string Media = "Media";
     public const string Alta = "Alta";
     public const string Critica = "Critica";
+
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Baja,
+        Media,
+        Alta,
+        Critica
+    };
+
+    public static bool IsValid(string? priority) =>
+        !string.IsNullOrWhiteSpace(priority) && Supported.Contains(priority);
 }
 
 public static class JobApplicationStatuses
