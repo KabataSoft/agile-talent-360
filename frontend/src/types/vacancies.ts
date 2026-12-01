@@ -181,6 +181,7 @@ export interface VacancyApplicationSummary {
   isBaselineBti29: boolean;
   isSyntheticData: boolean;
   stageHistories: import('./candidates').ApplicationStageHistoryItem[];
+  interviews?: import('./interviews').InterviewBriefSummary[];
 }
 
 export interface VacancyAuditEntry {

@@ -25,6 +25,8 @@ interface VacancyDetailDrawerProps {
   onNavigateToClient?: (clientId: number) => void;
   onNavigateToService?: (serviceId: number) => void;
   onNavigateToContract?: (contractId: number) => void;
+  onNavigateToInterview?: (interviewId: number) => void;
+  onScheduleInterviewForApplication?: (applicationId: number) => void;
   onClose: () => void;
 }
 
@@ -136,6 +138,8 @@ export const VacancyDetailDrawer: React.FC<VacancyDetailDrawerProps> = ({
   onNavigateToClient,
   onNavigateToService,
   onNavigateToContract,
+  onNavigateToInterview,
+  onScheduleInterviewForApplication,
   onClose,
 }) => {
   const { vacancy, applications, auditTrail, auditScopeNote } = detail;
@@ -690,9 +694,21 @@ export const VacancyDetailDrawer: React.FC<VacancyDetailDrawerProps> = ({
                   </h3>
                   <p className="text-[11px] text-slate-500 mt-0.5">
                     Gestión integrada con <code className="font-mono">candidates</code>,{' '}
-                    <code className="font-mono">job_applications</code> y{' '}
-                    <code className="font-mono">selection_stages</code>. Las entrevistas detalladas
-                    corresponden al Bloque 4C.
+                    <code className="font-mono">job_applications</code>,{' '}
+                    <code className="font-mono">selection_stages</code> e{' '}
+                    <code className="font-mono">interviews</code> (pendientes:{' '}
+                    {applications.reduce(
+                      (acc, a) =>
+                        acc + (a.interviews?.filter((i) => i.isPendingExecution).length ?? 0),
+                      0
+                    )}{' '}
+                    · realizadas:{' '}
+                    {applications.reduce(
+                      (acc, a) =>
+                        acc + (a.interviews?.filter((i) => i.status === 'Completada').length ?? 0),
+                      0
+                    )}
+                    ).
                   </p>
                 </div>
 
@@ -796,20 +812,101 @@ export const VacancyDetailDrawer: React.FC<VacancyDetailDrawerProps> = ({
                             )}
                           </div>
 
-                          {onManageApplication && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (!isWriteAuthorized) {
-                                  onRequireWriteAuth();
-                                  return;
-                                }
-                                onManageApplication(app);
-                              }}
-                              className="px-3 py-1.5 rounded-xl bg-[#090A1A] text-white text-[11px] font-semibold hover:bg-slate-800"
-                            >
-                              Evaluar / Cambiar etapa
-                            </button>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {onScheduleInterviewForApplication &&
+                              app.status !== 'Contratado' && app.status !== 'Descartado' &&
+                              (vacancy.status === 'Activa' || vacancy.status === 'EnEvaluacion') && (
+                                <button
+                                  type="button"
+                                  onClick={() => onScheduleInterviewForApplication(app.id)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200 text-[11px] font-semibold hover:bg-indigo-100"
+                                >
+                                  + Entrevista
+                                </button>
+                              )}
+                            {onManageApplication && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!isWriteAuthorized) {
+                                    onRequireWriteAuth();
+                                    return;
+                                  }
+                                  onManageApplication(app);
+                                }}
+                                className="px-3 py-1.5 rounded-xl bg-[#090A1A] text-white text-[11px] font-semibold hover:bg-slate-800"
+                              >
+                                Evaluar / Cambiar etapa
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Entrevistas del candidato postulado en esta vacante */}
+                        <div className="pt-2 border-t border-slate-200/70 space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                              Entrevistas en esta vacante ({app.interviews?.length ?? app.interviewsCount})
+                            </span>
+                            {app.interviews && app.interviews.length > 0 && (
+                              <span className="text-[10px] text-slate-500">
+                                Pendientes: {app.interviews.filter((i) => i.isPendingExecution).length} ·
+                                Realizadas: {app.interviews.filter((i) => i.status === 'Completada').length}
+                              </span>
+                            )}
+                          </div>
+                          {!app.interviews || app.interviews.length === 0 ? (
+                            <p className="text-[11px] text-slate-400 italic">
+                              Sin entrevistas registradas para este candidato en la vacante.
+                            </p>
+                          ) : (
+                            <div className="space-y-1.5">
+                              {app.interviews.map((iv) => (
+                                <div
+                                  key={iv.id}
+                                  className="px-3 py-2 rounded-xl bg-white border border-slate-200/80 flex flex-wrap items-center justify-between gap-2"
+                                >
+                                  <div>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="font-mono font-bold text-slate-800 text-[11px]">
+                                        Ronda #{iv.roundNumber}
+                                      </span>
+                                      <span className="font-semibold text-slate-700 text-[11px]">
+                                        {iv.interviewType}
+                                      </span>
+                                      <span
+                                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                          iv.isNoShow
+                                            ? 'bg-orange-50 text-orange-800 border-orange-200'
+                                            : iv.status === 'Completada'
+                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                            : iv.status === 'Cancelada'
+                                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                            : iv.isOverduePending
+                                            ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                            : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                        }`}
+                                      >
+                                        {iv.statusDisplayName}
+                                      </span>
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 mt-0.5">
+                                      {iv.scheduledAtCostaRica} · {iv.interviewerName} · Resultado:{' '}
+                                      <strong>{iv.resultOutcomeDisplayName || 'Pendiente'}</strong>
+                                    </p>
+                                  </div>
+                                  {onNavigateToInterview && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onNavigateToInterview(iv.id)}
+                                      className="text-[11px] font-bold text-[#4F46E5] hover:underline shrink-0"
+                                    >
+                                      Expediente entrevista →
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
                           )}
                         </div>
                       </div>

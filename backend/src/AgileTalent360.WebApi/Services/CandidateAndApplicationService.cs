@@ -1211,6 +1211,7 @@ public sealed partial class CandidateAndApplicationService : ICandidateAndApplic
             Observations = a.Observations,
             DiscardReason = a.DiscardReason,
             InterviewsCount = a.Interviews.Count,
+            Interviews = InterviewManagementService.MapInterviewsToBriefSummaries(a.Interviews),
             IsBaselineBti29 = isBaseline,
             IsSyntheticData = a.IsSyntheticData,
             UpdatedAtCostaRica = a.UpdatedAtUtc.HasValue

@@ -137,6 +137,7 @@ export interface ApplicationItem {
   discardReason?: string | null;
 
   interviewsCount: number;
+  interviews?: import('./interviews').InterviewBriefSummary[];
   isBaselineBti29: boolean;
   isSyntheticData: boolean;
   updatedAtCostaRica?: string | null;

@@ -50,4 +50,14 @@ public static class CostaRicaTimeHelper
 
     public static string FormatCostaRicaIso(DateTime utcDateTime) =>
         ToCostaRicaTime(utcDateTime).ToString("yyyy-MM-ddTHH:mm:sszzz");
+
+    public static DateTime ConvertCostaRicaInputToUtc(DateTime input)
+    {
+        return input.Kind switch
+        {
+            DateTimeKind.Utc => input,
+            DateTimeKind.Local => input.ToUniversalTime(),
+            _ => TimeZoneInfo.ConvertTimeToUtc(input, CostaRicaTimeZone.Value)
+        };
+    }
 }

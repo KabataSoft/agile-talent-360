@@ -498,4 +498,152 @@ public static class DomainWorkflowRules
         jobPosition.ClosedAtUtc = null;
         jobPosition.UpdatedAtUtc = DateTime.UtcNow;
     }
+
+    public static void ValidateApplicationEligibleForInterview(JobApplication application)
+    {
+        ArgumentNullException.ThrowIfNull(application);
+
+        if (JobApplicationStatuses.IsTerminal(application.Status))
+        {
+            throw new InvalidOperationException(
+                $"La postulación #{application.Id} se encuentra en etapa terminal '{application.Status}' y no admite programar nuevas entrevistas.");
+        }
+
+        if (application.JobPosition is not null)
+        {
+            if (application.JobPosition.Status != JobPositionStatuses.Activa &&
+                application.JobPosition.Status != JobPositionStatuses.EnEvaluacion)
+            {
+                throw new InvalidOperationException(
+                    $"La vacante {application.JobPosition.JobCode} se encuentra en estado '{application.JobPosition.Status}' y no admite programar entrevistas.");
+            }
+        }
+    }
+
+    public static void RescheduleInterview(
+        Interview interview,
+        DateTime newScheduledAtUtc,
+        string reason)
+    {
+        ArgumentNullException.ThrowIfNull(interview);
+
+        if (!InterviewStatuses.IsPendingExecution(interview.Status))
+        {
+            throw new InvalidOperationException(
+                $"Solo se pueden reprogramar entrevistas en estado 'Programada' o 'Reprogramada'. Estado actual: '{interview.Status}'.");
+        }
+
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length < 5)
+        {
+            throw new InvalidOperationException(
+                "Es obligatorio registrar el motivo de reprogramación (mínimo 5 caracteres).");
+        }
+
+        var normalizedNewUtc = CostaRicaTimeHelper.EnsureUtc(newScheduledAtUtc);
+        if (Math.Abs((normalizedNewUtc - interview.ScheduledAtUtc).TotalMinutes) < 1)
+        {
+            throw new InvalidOperationException(
+                "La nueva fecha y hora de reprogramación debe ser distinta al horario actual.");
+        }
+
+        interview.ScheduledAtUtc = normalizedNewUtc;
+        interview.Status = InterviewStatuses.Reprogramada;
+        interview.UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    public static void CancelInterview(
+        Interview interview,
+        string cancellationReason,
+        string? cancellationType = null)
+    {
+        ArgumentNullException.ThrowIfNull(interview);
+
+        if (!InterviewStatuses.IsPendingExecution(interview.Status))
+        {
+            throw new InvalidOperationException(
+                $"No se puede cancelar una entrevista que ya se encuentra en estado '{interview.Status}'.");
+        }
+
+        if (string.IsNullOrWhiteSpace(cancellationReason) || cancellationReason.Trim().Length < 5)
+        {
+            throw new InvalidOperationException(
+                "Es obligatorio registrar el motivo de cancelación o ausencia (mínimo 5 caracteres).");
+        }
+
+        interview.Status = InterviewStatuses.Cancelada;
+        interview.ResultOutcome = string.IsNullOrWhiteSpace(cancellationType)
+            ? InterviewOutcomes.CanceladaOperativamente
+            : cancellationType.Trim();
+        interview.CompletedAtUtc = null;
+        interview.UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    public static void MarkInterviewNoShow(
+        Interview interview,
+        string absenceNotes)
+    {
+        ArgumentNullException.ThrowIfNull(interview);
+
+        if (!InterviewStatuses.IsPendingExecution(interview.Status))
+        {
+            throw new InvalidOperationException(
+                $"No se puede registrar inasistencia sobre una entrevista en estado '{interview.Status}'.");
+        }
+
+        if (string.IsNullOrWhiteSpace(absenceNotes) || absenceNotes.Trim().Length < 5)
+        {
+            throw new InvalidOperationException(
+                "Es obligatorio registrar el motivo u observaciones de inasistencia del candidato (mínimo 5 caracteres).");
+        }
+
+        interview.Status = InterviewStatuses.Cancelada;
+        interview.ResultOutcome = InterviewOutcomes.AusenciaCandidato;
+        interview.CompletedAtUtc = null;
+        interview.UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    public static void CompleteInterviewWithManualResult(
+        Interview interview,
+        string resultOutcome,
+        string feedbackNotes,
+        DateTime completedAtUtc)
+    {
+        ArgumentNullException.ThrowIfNull(interview);
+
+        if (!InterviewStatuses.IsPendingExecution(interview.Status))
+        {
+            throw new InvalidOperationException(
+                $"No se puede registrar realización sobre una entrevista en estado '{interview.Status}'.");
+        }
+
+        if (!InterviewOutcomes.IsValidCompletionOutcome(resultOutcome))
+        {
+            throw new InvalidOperationException(
+                $"El resultado '{resultOutcome}' no es válido. Utilice Favorable, FavorableConObservaciones, NoFavorable o AusenciaCandidato.");
+        }
+
+        if (resultOutcome.Trim() == InterviewOutcomes.AusenciaCandidato)
+        {
+            MarkInterviewNoShow(interview, feedbackNotes);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(feedbackNotes) || feedbackNotes.Trim().Length < 8)
+        {
+            throw new InvalidOperationException(
+                "Es obligatorio registrar las observaciones manuales del entrevistador (mínimo 8 caracteres).");
+        }
+
+        var normalizedCompleted = CostaRicaTimeHelper.EnsureUtc(completedAtUtc);
+        if (normalizedCompleted > DateTime.UtcNow.AddMinutes(15))
+        {
+            throw new InvalidOperationException(
+                "La fecha efectiva de realización no puede ubicarse en el futuro.");
+        }
+
+        interview.Status = InterviewStatuses.Completada;
+        interview.ResultOutcome = resultOutcome.Trim();
+        interview.CompletedAtUtc = normalizedCompleted;
+        interview.UpdatedAtUtc = DateTime.UtcNow;
+    }
 }

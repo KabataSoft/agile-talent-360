@@ -15,6 +15,8 @@ interface CandidateDetailDrawerProps {
   onManageApplication: (app: ApplicationItem) => void;
   onNavigateToVacancy?: (vacancyId: number) => void;
   onNavigateToClient?: (clientId: number) => void;
+  onNavigateToInterview?: (interviewId: number) => void;
+  onScheduleInterviewForApplication?: (applicationId: number) => void;
   onClose: () => void;
 }
 
@@ -92,6 +94,8 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
   onManageApplication,
   onNavigateToVacancy,
   onNavigateToClient,
+  onNavigateToInterview,
+  onScheduleInterviewForApplication,
   onClose,
 }) => {
   const { candidate, applications, auditTrail, auditScopeNote } = detail;
@@ -441,19 +445,96 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                             )}
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (!isWriteAuthorized) {
-                                onRequireWriteAuth();
-                                return;
-                              }
-                              onManageApplication(app);
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-[#090A1A] text-white text-[11px] font-semibold hover:bg-slate-800"
-                          >
-                            Evaluar / Cambiar etapa
-                          </button>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {onScheduleInterviewForApplication && app.status !== 'Contratado' && app.status !== 'Descartado' && (
+                              <button
+                                type="button"
+                                onClick={() => onScheduleInterviewForApplication(app.id)}
+                                className="px-2.5 py-1.5 rounded-xl bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200 text-[11px] font-semibold hover:bg-indigo-100"
+                              >
+                                + Entrevista
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!isWriteAuthorized) {
+                                  onRequireWriteAuth();
+                                  return;
+                                }
+                                onManageApplication(app);
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-[#090A1A] text-white text-[11px] font-semibold hover:bg-slate-800"
+                            >
+                              Evaluar / Cambiar etapa
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Entrevistas vinculadas a esta postulación específica */}
+                        <div className="pt-2.5 border-t border-slate-200/75 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                              Entrevistas de esta postulación ({app.interviews?.length ?? app.interviewsCount})
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              Vacante: {app.jobCode}
+                            </span>
+                          </div>
+                          {!app.interviews || app.interviews.length === 0 ? (
+                            <p className="text-[11px] text-slate-400 italic">
+                              Sin entrevistas programadas todavía para la vacante {app.jobCode}.
+                            </p>
+                          ) : (
+                            <div className="space-y-1.5">
+                              {app.interviews.map((iv) => (
+                                <div
+                                  key={iv.id}
+                                  className="px-3 py-2 rounded-xl bg-white border border-slate-200/80 flex flex-wrap items-center justify-between gap-2"
+                                >
+                                  <div>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="font-mono font-bold text-slate-800 text-[11px]">
+                                        Ronda #{iv.roundNumber}
+                                      </span>
+                                      <span className="font-semibold text-slate-700 text-[11px]">
+                                        {iv.interviewType}
+                                      </span>
+                                      <span
+                                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                          iv.isNoShow
+                                            ? 'bg-orange-50 text-orange-800 border-orange-200'
+                                            : iv.status === 'Completada'
+                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                            : iv.status === 'Cancelada'
+                                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                            : iv.isOverduePending
+                                            ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                            : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                        }`}
+                                      >
+                                        {iv.statusDisplayName}
+                                      </span>
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 mt-0.5">
+                                      {iv.scheduledAtCostaRica} · {iv.interviewerName} ·{' '}
+                                      {iv.modalityDisplayName} · Resultado:{' '}
+                                      <strong>{iv.resultOutcomeDisplayName || 'Pendiente'}</strong>
+                                    </p>
+                                  </div>
+                                  {onNavigateToInterview && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onNavigateToInterview(iv.id)}
+                                      className="text-[11px] font-bold text-[#4F46E5] hover:underline shrink-0"
+                                    >
+                                      Expediente entrevista →
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
                     );

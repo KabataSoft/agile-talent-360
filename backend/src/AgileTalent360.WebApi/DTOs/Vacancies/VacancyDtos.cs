@@ -199,6 +199,8 @@ public sealed class VacancyApplicationSummaryDto
     public bool IsSyntheticData { get; init; }
     public IReadOnlyList<AgileTalent360.WebApi.DTOs.Candidates.ApplicationStageHistoryItemDto> StageHistories { get; init; }
         = Array.Empty<AgileTalent360.WebApi.DTOs.Candidates.ApplicationStageHistoryItemDto>();
+    public IReadOnlyList<AgileTalent360.WebApi.DTOs.Interviews.InterviewBriefSummaryDto> Interviews { get; init; }
+        = Array.Empty<AgileTalent360.WebApi.DTOs.Interviews.InterviewBriefSummaryDto>();
 }
 
 public sealed class VacancyAuditEntryDto

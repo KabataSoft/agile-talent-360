@@ -432,7 +432,8 @@ public sealed partial class VacancyManagementService : IVacancyManagementService
                     Observations = a.Observations,
                     IsBaselineBti29 = isBaselineApp,
                     IsSyntheticData = a.IsSyntheticData,
-                    StageHistories = CandidateAndApplicationService.MapStageHistories(a.Histories)
+                    StageHistories = CandidateAndApplicationService.MapStageHistories(a.Histories),
+                    Interviews = InterviewManagementService.MapInterviewsToBriefSummaries(a.Interviews)
                 };
             })
             .ToList();

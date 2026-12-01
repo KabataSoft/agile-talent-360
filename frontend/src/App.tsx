@@ -7,6 +7,7 @@ import { ContractsPage } from './pages/ContractsPage';
 import { ServicesPage } from './pages/ServicesPage';
 import { VacanciesPage } from './pages/VacanciesPage';
 import { CandidatesPage } from './pages/CandidatesPage';
+import { InterviewsPage } from './pages/InterviewsPage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
 import { ErpPage } from './pages/ErpPage';
 import { AuditPage } from './pages/AuditPage';
@@ -36,6 +37,12 @@ export const App: React.FC = () => {
   const [preselectedCandidateToOpen, setPreselectedCandidateToOpen] = useState<number | null>(
     null
   );
+  const [preselectedInterviewToOpen, setPreselectedInterviewToOpen] = useState<number | null>(
+    null
+  );
+  const [preselectedApplicationForInterview, setPreselectedApplicationForInterview] = useState<
+    number | null
+  >(null);
   const [health, setHealth] = useState<HealthCheckData | null>(null);
   const [isLoadingHealth, setIsLoadingHealth] = useState(false);
 
@@ -102,6 +109,18 @@ export const App: React.FC = () => {
     setCurrentModule('talento-candidatos');
   }, []);
 
+  const navigateToInterviewDetail = useCallback((interviewId: number) => {
+    setPreselectedInterviewToOpen(interviewId);
+    setPreselectedApplicationForInterview(null);
+    setCurrentModule('talento-entrevistas');
+  }, []);
+
+  const navigateToScheduleInterview = useCallback((applicationId: number) => {
+    setPreselectedApplicationForInterview(applicationId);
+    setPreselectedInterviewToOpen(null);
+    setCurrentModule('talento-entrevistas');
+  }, []);
+
   const renderModuleContent = () => {
     switch (currentModule) {
       case 'inicio':
@@ -160,6 +179,8 @@ export const App: React.FC = () => {
             onNavigateToClient={(cliId) => navigateToClient(cliId)}
             onNavigateToService={navigateToServiceDetail}
             onNavigateToContract={navigateToContract}
+            onNavigateToInterview={navigateToInterviewDetail}
+            onScheduleInterviewForApplication={navigateToScheduleInterview}
           />
         );
       case 'talento-candidatos':
@@ -169,21 +190,22 @@ export const App: React.FC = () => {
             onConsumePreselection={() => setPreselectedCandidateToOpen(null)}
             onNavigateToVacancy={navigateToVacancyDetail}
             onNavigateToClient={(cliId) => navigateToClient(cliId)}
+            onNavigateToInterview={navigateToInterviewDetail}
+            onScheduleInterviewForApplication={navigateToScheduleInterview}
           />
         );
       case 'talento-entrevistas':
         return (
-          <EmptyModuleState
-            title="Coordinación de Entrevistas"
-            phase="Fase 2"
-            description="Programación de sesiones de screening, entrevistas técnicas con líderes y rondas con clientes contratantes."
-            plannedFeatures={[
-              'Agenda sincronizada de entrevistas por evaluador.',
-              'Formularios estructurados de retroalimentación y puntuación.',
-              'Notificaciones automáticas a candidatos y entrevistadores.',
-              'Registro de grabación de feedback y recomendaciones.'
-            ]}
-            dbEntities={['interviews', 'interview_feedbacks', 'evaluation_rubrics']}
+          <InterviewsPage
+            preselectedInterviewId={preselectedInterviewToOpen}
+            onClearPreselectedInterview={() => setPreselectedInterviewToOpen(null)}
+            preselectedScheduleApplicationId={preselectedApplicationForInterview}
+            onClearPreselectedScheduleApplication={() =>
+              setPreselectedApplicationForInterview(null)
+            }
+            onOpenCandidate={navigateToCandidateDetail}
+            onOpenVacancy={navigateToVacancyDetail}
+            onOpenClient={(cliId) => navigateToClient(cliId)}
           />
         );
       case 'talento-seguimiento':

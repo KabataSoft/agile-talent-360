@@ -180,6 +180,68 @@ public static class InterviewStatuses
     public const string Completada = "Completada";
     public const string Reprogramada = "Reprogramada";
     public const string Cancelada = "Cancelada";
+
+    /// <summary>
+    /// Código virtual de filtro para entrevistas cerradas por inasistencia del candidato
+    /// (persistidas como Status = 'Cancelada' y ResultOutcome = 'AusenciaCandidato', respetando CK_interviews_status).
+    /// </summary>
+    public const string FilterNoAsistio = "NoAsistio";
+
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Programada,
+        Completada,
+        Reprogramada,
+        Cancelada
+    };
+
+    public static bool IsValid(string? status) =>
+        !string.IsNullOrWhiteSpace(status) && Supported.Contains(status);
+
+    public static bool IsPendingExecution(string? status) =>
+        status == Programada || status == Reprogramada;
+
+    public static bool IsTerminal(string? status) =>
+        status == Completada || status == Cancelada;
+}
+
+public static class InterviewModalities
+{
+    public const string Virtual = "Virtual";
+    public const string Presencial = "Presencial";
+    public const string Hibrida = "Hibrida";
+
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Virtual,
+        Presencial,
+        Hibrida
+    };
+
+    public static bool IsValid(string? code) =>
+        !string.IsNullOrWhiteSpace(code) && Supported.Contains(code);
+}
+
+public static class InterviewOutcomes
+{
+    public const string Favorable = "Favorable";
+    public const string FavorableConObservaciones = "FavorableConObservaciones";
+    public const string NoFavorable = "NoFavorable";
+    public const string AusenciaCandidato = "AusenciaCandidato";
+    public const string CanceladaOperativamente = "CanceladaOperativamente";
+    public const string CanceladaCliente = "CanceladaCliente";
+    public const string CanceladaCandidato = "CanceladaCandidato";
+
+    public static readonly IReadOnlySet<string> SupportedCompletionOutcomes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Favorable,
+        FavorableConObservaciones,
+        NoFavorable,
+        AusenciaCandidato
+    };
+
+    public static bool IsValidCompletionOutcome(string? outcome) =>
+        !string.IsNullOrWhiteSpace(outcome) && SupportedCompletionOutcomes.Contains(outcome);
 }
 
 public static class ClientDecisionStatuses

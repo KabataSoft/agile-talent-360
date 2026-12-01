@@ -40,6 +40,8 @@ interface CandidatesPageProps {
   onConsumePreselection?: () => void;
   onNavigateToVacancy?: (vacancyId: number) => void;
   onNavigateToClient?: (clientId: number) => void;
+  onNavigateToInterview?: (interviewId: number) => void;
+  onScheduleInterviewForApplication?: (applicationId: number) => void;
 }
 
 export const CandidatesPage: React.FC<CandidatesPageProps> = ({
@@ -47,6 +49,8 @@ export const CandidatesPage: React.FC<CandidatesPageProps> = ({
   onConsumePreselection,
   onNavigateToVacancy,
   onNavigateToClient,
+  onNavigateToInterview,
+  onScheduleInterviewForApplication,
 }) => {
   const [catalogs, setCatalogs] = useState<CandidateFormCatalogs | null>(null);
   const [candidates, setCandidates] = useState<CandidateListItem[]>([]);
@@ -829,6 +833,22 @@ export const CandidatesPage: React.FC<CandidatesPageProps> = ({
           onManageApplication={(app) => setEvalModalTarget(mapApplicationToTarget(app))}
           onNavigateToVacancy={onNavigateToVacancy}
           onNavigateToClient={onNavigateToClient}
+          onNavigateToInterview={
+            onNavigateToInterview
+              ? (ivId) => {
+                  setSelectedDetail(null);
+                  onNavigateToInterview(ivId);
+                }
+              : undefined
+          }
+          onScheduleInterviewForApplication={
+            onScheduleInterviewForApplication
+              ? (appId) => {
+                  setSelectedDetail(null);
+                  onScheduleInterviewForApplication(appId);
+                }
+              : undefined
+          }
           onClose={() => setSelectedDetail(null)}
         />
       )}

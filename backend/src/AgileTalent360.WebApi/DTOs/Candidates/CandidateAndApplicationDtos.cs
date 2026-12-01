@@ -134,6 +134,8 @@ public sealed class ApplicationItemDto
     public string? DiscardReason { get; init; }
 
     public int InterviewsCount { get; init; }
+    public IReadOnlyList<AgileTalent360.WebApi.DTOs.Interviews.InterviewBriefSummaryDto> Interviews { get; init; }
+        = Array.Empty<AgileTalent360.WebApi.DTOs.Interviews.InterviewBriefSummaryDto>();
     public bool IsBaselineBti29 { get; init; }
     public bool IsSyntheticData { get; init; }
     public string? UpdatedAtCostaRica { get; init; }
