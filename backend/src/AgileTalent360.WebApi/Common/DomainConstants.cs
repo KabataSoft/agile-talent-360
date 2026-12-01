@@ -250,6 +250,121 @@ public static class ClientDecisionStatuses
     public const string Aceptado = "Aceptado";
     public const string Rechazado = "Rechazado";
     public const string EnEspera = "EnEspera";
+
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Pendiente,
+        Aceptado,
+        Rechazado,
+        EnEspera
+    };
+
+    public static readonly IReadOnlySet<string> DefinitiveStatuses = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Aceptado,
+        Rechazado
+    };
+
+    public static bool IsDefinitive(string? status) =>
+        !string.IsNullOrWhiteSpace(status) && DefinitiveStatuses.Contains(status.Trim());
+}
+
+public static class ClientDecisionOutcomeCodes
+{
+    public const string Pendiente = "Pendiente";
+    public const string Aceptado = "Aceptado";
+    public const string Rechazado = "Rechazado";
+    public const string SolicitaInformacion = "SolicitaInformacion";
+    public const string SolicitaEvaluacion = "SolicitaEvaluacion";
+    public const string EnEspera = "EnEspera";
+    public const string CanceladoRetirado = "CanceladoRetirado";
+
+    public static readonly IReadOnlySet<string> SupportedResponseOutcomes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Aceptado,
+        Rechazado,
+        SolicitaInformacion,
+        SolicitaEvaluacion,
+        EnEspera,
+        CanceladoRetirado
+    };
+
+    public static bool IsValidResponseOutcome(string? outcome) =>
+        !string.IsNullOrWhiteSpace(outcome) && SupportedResponseOutcomes.Contains(outcome.Trim());
+
+    public static bool IsDefinitive(string? outcome) =>
+        outcome is Aceptado or Rechazado;
+
+    public static bool IsAdministrativelyClosed(string? outcome) =>
+        outcome == CanceladoRetirado;
+
+    public static string MapToDatabaseStatus(string outcome) => outcome switch
+    {
+        Pendiente => ClientDecisionStatuses.Pendiente,
+        Aceptado => ClientDecisionStatuses.Aceptado,
+        Rechazado => ClientDecisionStatuses.Rechazado,
+        SolicitaInformacion => ClientDecisionStatuses.EnEspera,
+        SolicitaEvaluacion => ClientDecisionStatuses.EnEspera,
+        EnEspera => ClientDecisionStatuses.EnEspera,
+        CanceladoRetirado => ClientDecisionStatuses.EnEspera,
+        _ => throw new InvalidOperationException($"El resultado de decisión '{outcome}' no es compatible con el modelo.")
+    };
+}
+
+public static class ClientCommunicationChannels
+{
+    public const string InformeEjecutivoCorreo = "InformeEjecutivoCorreo";
+    public const string ReunionVirtual = "ReunionVirtual";
+    public const string ReunionPresencial = "ReunionPresencial";
+    public const string PortalCorporativoCliente = "PortalCorporativoCliente";
+    public const string LlamadaEjecutiva = "LlamadaEjecutiva";
+    public const string OficioFormal = "OficioFormal";
+
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        InformeEjecutivoCorreo,
+        ReunionVirtual,
+        ReunionPresencial,
+        PortalCorporativoCliente,
+        LlamadaEjecutiva,
+        OficioFormal
+    };
+
+    public static bool IsValid(string? channel) =>
+        !string.IsNullOrWhiteSpace(channel) && Supported.Contains(channel.Trim());
+}
+
+public static class ClientFollowUpActionTypes
+{
+    public const string ContactoCliente = "ContactoCliente";
+    public const string RecordatorioRealizado = "RecordatorioRealizado";
+    public const string SolicitudInformacion = "SolicitudInformacion";
+    public const string NuevaFechaCompromiso = "NuevaFechaCompromiso";
+    public const string ObservacionSeguimiento = "ObservacionSeguimiento";
+    public const string RespuestaRecibida = "RespuestaRecibida";
+
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        ContactoCliente,
+        RecordatorioRealizado,
+        SolicitudInformacion,
+        NuevaFechaCompromiso,
+        ObservacionSeguimiento,
+        RespuestaRecibida
+    };
+
+    public static bool IsValid(string? actionType) =>
+        !string.IsNullOrWhiteSpace(actionType) && Supported.Contains(actionType.Trim());
+}
+
+public static class ClientDecisionSlaAlertStates
+{
+    public const string EnPlazo = "EnPlazo";
+    public const string ProximoAVencer = "ProximoAVencer";
+    public const string Vencido = "Vencido";
+    public const string RespondidoEnPlazo = "RespondidoEnPlazo";
+    public const string RespondidoFueraDePlazo = "RespondidoFueraDePlazo";
+    public const string CerradoSinRespuesta = "CerradoSinRespuesta";
 }
 
 public static class AcademicBpmBenchmarks
@@ -258,6 +373,15 @@ public static class AcademicBpmBenchmarks
     public const decimal AsIsMinutes = 4985.00m;
     public const decimal ToBeEstimatedMinutes = 3315.00m;
     public const decimal ExpectedReductionPercentage = 33.50m;
+
+    public const decimal InterviewCoordinationAsIsMinutes = 960.00m;
+    public const decimal InterviewCoordinationToBeMinutes = 240.00m;
+    public const decimal ClientDecisionWaitAsIsMinutes = 1440.00m;
+    public const decimal ClientDecisionWaitToBeMinutes = 480.00m;
+
+    public const int DefaultDueSoonThresholdHours = 24;
+    public const int MinDueSoonThresholdHours = 1;
+    public const int MaxDueSoonThresholdHours = 168;
 }
 
 public static class ActorTypes

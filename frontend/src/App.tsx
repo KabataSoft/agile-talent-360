@@ -8,6 +8,7 @@ import { ServicesPage } from './pages/ServicesPage';
 import { VacanciesPage } from './pages/VacanciesPage';
 import { CandidatesPage } from './pages/CandidatesPage';
 import { InterviewsPage } from './pages/InterviewsPage';
+import { ClientDecisionsPage } from './pages/ClientDecisionsPage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
 import { ErpPage } from './pages/ErpPage';
 import { AuditPage } from './pages/AuditPage';
@@ -41,6 +42,12 @@ export const App: React.FC = () => {
     null
   );
   const [preselectedApplicationForInterview, setPreselectedApplicationForInterview] = useState<
+    number | null
+  >(null);
+  const [preselectedClientDecisionToOpen, setPreselectedClientDecisionToOpen] = useState<
+    number | null
+  >(null);
+  const [preselectedApplicationForFinalist, setPreselectedApplicationForFinalist] = useState<
     number | null
   >(null);
   const [health, setHealth] = useState<HealthCheckData | null>(null);
@@ -121,6 +128,18 @@ export const App: React.FC = () => {
     setCurrentModule('talento-entrevistas');
   }, []);
 
+  const navigateToClientDecisionDetail = useCallback((decisionId: number) => {
+    setPreselectedClientDecisionToOpen(decisionId);
+    setPreselectedApplicationForFinalist(null);
+    setCurrentModule('talento-seguimiento');
+  }, []);
+
+  const navigateToPresentFinalist = useCallback((applicationId: number) => {
+    setPreselectedApplicationForFinalist(applicationId);
+    setPreselectedClientDecisionToOpen(null);
+    setCurrentModule('talento-seguimiento');
+  }, []);
+
   const renderModuleContent = () => {
     switch (currentModule) {
       case 'inicio':
@@ -181,6 +200,8 @@ export const App: React.FC = () => {
             onNavigateToContract={navigateToContract}
             onNavigateToInterview={navigateToInterviewDetail}
             onScheduleInterviewForApplication={navigateToScheduleInterview}
+            onNavigateToClientDecision={navigateToClientDecisionDetail}
+            onPresentFinalistForApplication={navigateToPresentFinalist}
           />
         );
       case 'talento-candidatos':
@@ -192,6 +213,8 @@ export const App: React.FC = () => {
             onNavigateToClient={(cliId) => navigateToClient(cliId)}
             onNavigateToInterview={navigateToInterviewDetail}
             onScheduleInterviewForApplication={navigateToScheduleInterview}
+            onNavigateToClientDecision={navigateToClientDecisionDetail}
+            onPresentFinalistForApplication={navigateToPresentFinalist}
           />
         );
       case 'talento-entrevistas':
@@ -210,17 +233,17 @@ export const App: React.FC = () => {
         );
       case 'talento-seguimiento':
         return (
-          <EmptyModuleState
-            title="Seguimiento de Procesos de Selección"
-            phase="Fase 2"
-            description="Trazabilidad punta a punta de los candidatos en cada etapa del embudo de contratación."
-            plannedFeatures={[
-              'Tablero visual de seguimiento por candidato y cliente.',
-              'Alertas de tiempo de respuesta (SLA de terna final).',
-              'Comentarios internos y notas del equipo de reclutamiento.',
-              'Historial de cambios de estado del postulante.'
-            ]}
-            dbEntities={['job_applications', 'application_status_history', 'candidate_notes']}
+          <ClientDecisionsPage
+            preselectedDecisionId={preselectedClientDecisionToOpen}
+            onClearPreselectedDecision={() => setPreselectedClientDecisionToOpen(null)}
+            preselectedPresentApplicationId={preselectedApplicationForFinalist}
+            onClearPreselectedPresentApplication={() =>
+              setPreselectedApplicationForFinalist(null)
+            }
+            onOpenClient={(cliId) => navigateToClient(cliId)}
+            onOpenVacancy={navigateToVacancyDetail}
+            onOpenCandidate={navigateToCandidateDetail}
+            onOpenInterview={navigateToInterviewDetail}
           />
         );
       case 'servicios':

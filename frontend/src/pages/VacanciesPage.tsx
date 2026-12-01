@@ -61,6 +61,8 @@ interface VacanciesPageProps {
   onNavigateToContract?: (contractId: number) => void;
   onNavigateToInterview?: (interviewId: number) => void;
   onScheduleInterviewForApplication?: (applicationId: number) => void;
+  onNavigateToClientDecision?: (decisionId: number) => void;
+  onPresentFinalistForApplication?: (applicationId: number) => void;
 }
 
 function formatDateShortCr(iso?: string | null): string {
@@ -86,6 +88,8 @@ export const VacanciesPage: React.FC<VacanciesPageProps> = ({
   onNavigateToContract,
   onNavigateToInterview,
   onScheduleInterviewForApplication,
+  onNavigateToClientDecision,
+  onPresentFinalistForApplication,
 }) => {
   const [catalogs, setCatalogs] = useState<VacancyFormCatalogs | null>(null);
   const [vacancies, setVacancies] = useState<VacancyListItem[]>([]);
@@ -1169,6 +1173,22 @@ export const VacanciesPage: React.FC<VacanciesPageProps> = ({
               ? (appId) => {
                   setSelectedDetail(null);
                   onScheduleInterviewForApplication(appId);
+                }
+              : undefined
+          }
+          onNavigateToClientDecision={
+            onNavigateToClientDecision
+              ? (decId) => {
+                  setSelectedDetail(null);
+                  onNavigateToClientDecision(decId);
+                }
+              : undefined
+          }
+          onPresentFinalistForApplication={
+            onPresentFinalistForApplication
+              ? (appId) => {
+                  setSelectedDetail(null);
+                  onPresentFinalistForApplication(appId);
                 }
               : undefined
           }

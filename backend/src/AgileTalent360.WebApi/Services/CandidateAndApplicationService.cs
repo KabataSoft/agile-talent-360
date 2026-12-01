@@ -355,6 +355,8 @@ public sealed partial class CandidateAndApplicationService : ICandidateAndApplic
                     .ThenInclude(h => h.SelectionStage)
             .Include(c => c.Applications)
                 .ThenInclude(a => a.Interviews)
+            .Include(c => c.Applications)
+                .ThenInclude(a => a.ClientDecision)
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken)
             ?? throw new DomainNotFoundException($"No se encontró ningún candidato registrado con el identificador #{id}.");
 
@@ -1075,7 +1077,8 @@ public sealed partial class CandidateAndApplicationService : ICandidateAndApplic
             .Include(a => a.CurrentSelectionStage)
             .Include(a => a.Histories)
                 .ThenInclude(h => h.SelectionStage)
-            .Include(a => a.Interviews);
+            .Include(a => a.Interviews)
+            .Include(a => a.ClientDecision);
     }
 
     private static CandidateListItemDto MapCandidateToListItemDto(Candidate c)
@@ -1212,6 +1215,7 @@ public sealed partial class CandidateAndApplicationService : ICandidateAndApplic
             DiscardReason = a.DiscardReason,
             InterviewsCount = a.Interviews.Count,
             Interviews = InterviewManagementService.MapInterviewsToBriefSummaries(a.Interviews),
+            ClientDecision = ClientDecisionManagementService.MapDecisionToBriefSummary(a.ClientDecision, DateTime.UtcNow),
             IsBaselineBti29 = isBaseline,
             IsSyntheticData = a.IsSyntheticData,
             UpdatedAtCostaRica = a.UpdatedAtUtc.HasValue

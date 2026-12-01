@@ -138,6 +138,7 @@ export interface ApplicationItem {
 
   interviewsCount: number;
   interviews?: import('./interviews').InterviewBriefSummary[];
+  clientDecision?: import('./clientDecisions').ClientDecisionBriefSummary | null;
   isBaselineBti29: boolean;
   isSyntheticData: boolean;
   updatedAtCostaRica?: string | null;

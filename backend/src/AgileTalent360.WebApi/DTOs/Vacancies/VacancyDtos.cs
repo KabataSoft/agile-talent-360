@@ -133,6 +133,9 @@ public sealed class VacancyListItemDto
 
     public int ApplicationsCount { get; init; }
     public int ActiveApplicationsCount { get; init; }
+    public int PresentedFinalistsCount { get; init; }
+    public int PendingClientDecisionsCount { get; init; }
+    public int ApprovedClientDecisionsCount { get; init; }
     public int ProgressPercentage { get; init; }
 
     public bool IsBaselineBti29 { get; init; }
@@ -201,6 +204,7 @@ public sealed class VacancyApplicationSummaryDto
         = Array.Empty<AgileTalent360.WebApi.DTOs.Candidates.ApplicationStageHistoryItemDto>();
     public IReadOnlyList<AgileTalent360.WebApi.DTOs.Interviews.InterviewBriefSummaryDto> Interviews { get; init; }
         = Array.Empty<AgileTalent360.WebApi.DTOs.Interviews.InterviewBriefSummaryDto>();
+    public AgileTalent360.WebApi.DTOs.ClientDecisions.ClientDecisionBriefSummaryDto? ClientDecision { get; init; }
 }
 
 public sealed class VacancyAuditEntryDto

@@ -28,6 +28,8 @@ interface VacancyDetailDrawerProps {
   onNavigateToContract?: (contractId: number) => void;
   onNavigateToInterview?: (interviewId: number) => void;
   onScheduleInterviewForApplication?: (applicationId: number) => void;
+  onNavigateToClientDecision?: (decisionId: number) => void;
+  onPresentFinalistForApplication?: (applicationId: number) => void;
   onClose: () => void;
 }
 
@@ -141,6 +143,8 @@ export const VacancyDetailDrawer: React.FC<VacancyDetailDrawerProps> = ({
   onNavigateToContract,
   onNavigateToInterview,
   onScheduleInterviewForApplication,
+  onNavigateToClientDecision,
+  onPresentFinalistForApplication,
   onClose,
 }) => {
   const { vacancy, applications, auditTrail, auditScopeNote } = detail;
@@ -437,6 +441,11 @@ export const VacancyDetailDrawer: React.FC<VacancyDetailDrawerProps> = ({
                     </p>
                     <p className="text-[11px] text-slate-500">
                       {vacancy.activeApplicationsCount} en proceso
+                      {vacancy.presentedFinalistsCount != null && vacancy.presentedFinalistsCount > 0
+                        ? ` · ${vacancy.presentedFinalistsCount} finalista(s) (${
+                            vacancy.pendingClientDecisionsCount ?? 0
+                          } pend., ${vacancy.approvedClientDecisionsCount ?? 0} aprob.)`
+                        : ''}
                     </p>
                   </div>
 
@@ -825,6 +834,30 @@ export const VacancyDetailDrawer: React.FC<VacancyDetailDrawerProps> = ({
                                   + Entrevista
                                 </button>
                               )}
+                            {!app.clientDecision &&
+                              onPresentFinalistForApplication &&
+                              (app.status === 'EnEntrevistas' ||
+                                app.status === 'Referencias' ||
+                                app.status === 'TernaFinal' ||
+                                app.status === 'OfertaPresentada') &&
+                              (vacancy.status === 'Activa' || vacancy.status === 'EnEvaluacion') && (
+                                <button
+                                  type="button"
+                                  onClick={() => onPresentFinalistForApplication(app.id)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-violet-50 text-violet-700 border border-violet-200 text-[11px] font-semibold hover:bg-violet-100"
+                                >
+                                  Presentar a cliente
+                                </button>
+                              )}
+                            {app.clientDecision && onNavigateToClientDecision && (
+                              <button
+                                type="button"
+                                onClick={() => onNavigateToClientDecision(app.clientDecision!.id)}
+                                className="px-2.5 py-1.5 rounded-xl bg-cyan-50 text-cyan-800 border border-cyan-200 text-[11px] font-semibold hover:bg-cyan-100"
+                              >
+                                Decisión ({app.clientDecision.outcomeDisplayName})
+                              </button>
+                            )}
                             {onManageApplication && (
                               <button
                                 type="button"
@@ -921,6 +954,61 @@ export const VacancyDetailDrawer: React.FC<VacancyDetailDrawerProps> = ({
                             </div>
                           )}
                         </div>
+
+                        {/* Presentación al cliente y decisión asociada en esta vacante */}
+                        {app.clientDecision && (
+                          <div className="pt-2 border-t border-slate-200/70">
+                            <div className="px-3 py-2.5 rounded-xl bg-indigo-50/45 border border-indigo-200/80 flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-mono font-bold text-indigo-800 text-[11px]">
+                                    {app.clientDecision.decisionCode}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-[10px] font-bold text-indigo-800">
+                                    {app.clientDecision.outcomeDisplayName}
+                                  </span>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                      app.clientDecision.isOverdue
+                                        ? 'bg-rose-100 text-rose-800 border-rose-200'
+                                        : app.clientDecision.slaAlertCode === 'ProximoAVencer'
+                                        ? 'bg-amber-100 text-amber-800 border-amber-300'
+                                        : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                    }`}
+                                  >
+                                    {app.clientDecision.slaAlertDisplayName}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-slate-600 mt-0.5">
+                                  Presentado:{' '}
+                                  {formatCostaRicaDateTime(app.clientDecision.presentedAtUtc)} ·
+                                  Límite:{' '}
+                                  {formatCostaRicaDateTime(app.clientDecision.decisionDeadlineUtc)}
+                                  {app.clientDecision.decisionDateUtc
+                                    ? ` · Respuesta: ${formatCostaRicaDateTime(
+                                        app.clientDecision.decisionDateUtc
+                                      )}`
+                                    : ''}{' '}
+                                  · Espera:{' '}
+                                  <strong>
+                                    {app.clientDecision.observedWaitMinutes != null
+                                      ? `${app.clientDecision.observedWaitMinutes} min`
+                                      : 'Sin datos suficientes'}
+                                  </strong>
+                                </p>
+                              </div>
+                              {onNavigateToClientDecision && (
+                                <button
+                                  type="button"
+                                  onClick={() => onNavigateToClientDecision(app.clientDecision!.id)}
+                                  className="text-[11px] font-bold text-indigo-700 hover:underline shrink-0"
+                                >
+                                  Expediente seguimiento →
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}

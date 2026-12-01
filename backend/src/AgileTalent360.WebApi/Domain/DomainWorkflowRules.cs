@@ -15,7 +15,7 @@ public sealed record InterviewTemporalCoherenceAnalysis(
 public static class DomainWorkflowRules
 {
     public const int InterviewEarlyCompletionToleranceMinutes = 15;
-    private const int ClockSkewToleranceMinutes = 1;
+    public const int ClockSkewToleranceMinutes = 1;
     public static OpportunityStageHistory TransitionOpportunityStage(
         CommercialOpportunity opportunity,
         string targetStage,
@@ -798,5 +798,328 @@ public static class DomainWorkflowRules
         interview.ResultOutcome = resultOutcome.Trim();
         interview.CompletedAtUtc = normalizedCompleted;
         interview.UpdatedAtUtc = nowUtc;
+    }
+
+    public readonly record struct ClientDecisionTemporalCoherenceAnalysis(
+        bool HasTemporalAnomaly,
+        bool IsExcludedFromBpmMetrics,
+        string? AnomalyCode,
+        string? AnomalySummary);
+
+    private static readonly IReadOnlySet<string> EligibleFinalistPresentationStages = new HashSet<string>(StringComparer.Ordinal)
+    {
+        JobApplicationStatuses.TernaFinal,
+        JobApplicationStatuses.OfertaPresentada
+    };
+
+    private static readonly IReadOnlySet<string> PromotableToFinalistStages = new HashSet<string>(StringComparer.Ordinal)
+    {
+        JobApplicationStatuses.EnEntrevistas,
+        JobApplicationStatuses.Referencias
+    };
+
+    public static bool IsDirectlyEligibleForFinalistPresentation(string? applicationStatus) =>
+        !string.IsNullOrWhiteSpace(applicationStatus) && EligibleFinalistPresentationStages.Contains(applicationStatus.Trim());
+
+    public static bool CanExplicitlyPromoteToFinalistStage(string? applicationStatus) =>
+        !string.IsNullOrWhiteSpace(applicationStatus) && PromotableToFinalistStages.Contains(applicationStatus.Trim());
+
+    public static void ValidateApplicationEligibleForClientPresentation(
+        JobApplication application,
+        long? expectedJobPositionId = null,
+        long? expectedClientId = null,
+        long? expectedCandidateId = null)
+    {
+        ArgumentNullException.ThrowIfNull(application);
+
+        if (expectedJobPositionId.HasValue && expectedJobPositionId.Value != application.JobPositionId)
+        {
+            throw new InvalidOperationException(
+                $"Relación inconsistente: la postulación #{application.Id} pertenece a la vacante #{application.JobPositionId} y no a la vacante #{expectedJobPositionId.Value}.");
+        }
+
+        if (expectedCandidateId.HasValue && expectedCandidateId.Value != application.CandidateId)
+        {
+            throw new InvalidOperationException(
+                $"Relación inconsistente: la postulación #{application.Id} pertenece al candidato #{application.CandidateId} y no al candidato #{expectedCandidateId.Value}.");
+        }
+
+        if (application.JobPosition is null)
+        {
+            throw new InvalidOperationException("La postulación debe tener su vacante asociada cargada para validar elegibilidad.");
+        }
+
+        if (expectedClientId.HasValue && expectedClientId.Value != application.JobPosition.ClientId)
+        {
+            throw new InvalidOperationException(
+                $"Relación inconsistente: la vacante '{application.JobPosition.JobCode}' pertenece al cliente #{application.JobPosition.ClientId} y no al cliente #{expectedClientId.Value}.");
+        }
+
+        if (application.JobPosition.Client is { IsActive: false })
+        {
+            throw new InvalidOperationException(
+                $"No se puede presentar un finalista a la empresa cliente '{application.JobPosition.Client.Name}' porque su ficha se encuentra inactiva.");
+        }
+
+        if (application.JobPosition.Status != JobPositionStatuses.Activa &&
+            application.JobPosition.Status != JobPositionStatuses.EnEvaluacion)
+        {
+            throw new InvalidOperationException(
+                $"La vacante '{application.JobPosition.JobCode}' se encuentra en estado '{application.JobPosition.Status}'. Solo se pueden presentar finalistas en vacantes 'Activa' o 'EnEvaluacion'.");
+        }
+
+        if (JobApplicationStatuses.IsTerminal(application.Status))
+        {
+            throw new InvalidOperationException(
+                $"La postulación #{application.Id} ya se encuentra cerrada en estado '{application.Status}' y no admite presentación a cliente.");
+        }
+
+        if (!IsDirectlyEligibleForFinalistPresentation(application.Status))
+        {
+            if (CanExplicitlyPromoteToFinalistStage(application.Status))
+            {
+                throw new InvalidOperationException(
+                    $"La postulación #{application.Id} se encuentra en etapa '{application.Status}' y aún no figura como finalista. Debe promoverse explícitamente a 'TernaFinal' u 'OfertaPresentada' (sin transición automática silenciosa) antes de presentarla al cliente.");
+            }
+
+            throw new InvalidOperationException(
+                $"La postulación #{application.Id} se encuentra en etapa temprana '{application.Status}'. Debe completar evaluación curricular y entrevistas, y alcanzar 'TernaFinal' antes de presentarse al cliente.");
+        }
+    }
+
+    public static (DateTime NormalizedPresentedUtc, DateTime NormalizedDeadlineUtc) ValidateAndNormalizeClientPresentationTimestamps(
+        DateTime presentedAtUtc,
+        DateTime decisionDeadlineUtc,
+        JobApplication application,
+        DateTime? referenceNowUtc = null)
+    {
+        ArgumentNullException.ThrowIfNull(application);
+
+        var nowUtc = CostaRicaTimeHelper.EnsureUtc(referenceNowUtc ?? DateTime.UtcNow);
+        var normalizedPresented = CostaRicaTimeHelper.EnsureUtc(presentedAtUtc);
+        var normalizedDeadline = CostaRicaTimeHelper.EnsureUtc(decisionDeadlineUtc);
+
+        if (normalizedPresented > nowUtc.AddMinutes(ClockSkewToleranceMinutes))
+        {
+            var attemptedCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedPresented);
+            var currentCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(nowUtc);
+            throw new InvalidOperationException(
+                $"La fecha efectiva de presentación al cliente ({attemptedCr} CR) no puede ubicarse en el futuro respecto al horario actual ({currentCr} CR).");
+        }
+
+        if (application.JobPosition != null)
+        {
+            var presentedCrDate = CostaRicaTimeHelper.ToCostaRicaTime(normalizedPresented).Date;
+            var openedCrDate = CostaRicaTimeHelper.ToCostaRicaTime(application.JobPosition.OpenedAtUtc).Date;
+            if (presentedCrDate < openedCrDate)
+            {
+                throw new InvalidOperationException(
+                    "La fecha de presentación al cliente no puede ser anterior a la fecha de apertura de la vacante.");
+            }
+        }
+
+        if (application.ApplicationDateUtc != default)
+        {
+            var normalizedAppDate = CostaRicaTimeHelper.EnsureUtc(application.ApplicationDateUtc);
+            var appFloorUtc = CostaRicaTimeHelper.FloorToMinuteUtc(normalizedAppDate);
+            if (normalizedPresented < appFloorUtc)
+            {
+                var appCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedAppDate);
+                var attemptedCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedPresented);
+                throw new InvalidOperationException(
+                    $"Inconsistencia temporal BPM: la presentación al cliente ({attemptedCr} CR) no puede anteceder al registro de la postulación ({appCr} CR).");
+            }
+
+            if (normalizedPresented < normalizedAppDate && normalizedAppDate <= nowUtc.AddMinutes(ClockSkewToleranceMinutes))
+            {
+                normalizedPresented = normalizedAppDate;
+            }
+        }
+
+        if (normalizedDeadline <= normalizedPresented.AddMinutes(14))
+        {
+            var presentedCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedPresented);
+            var deadlineCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedDeadline);
+            throw new InvalidOperationException(
+                $"La fecha límite esperada de respuesta ({deadlineCr} CR) debe ser posterior a la fecha de presentación al cliente ({presentedCr} CR) por al menos 15 minutos.");
+        }
+
+        return (normalizedPresented, normalizedDeadline);
+    }
+
+    public static DateTime ValidateAndApplyClientDecisionResponse(
+        ClientDecision decision,
+        DateTime presentedAtUtc,
+        string outcomeCode,
+        DateTime decisionDateUtc,
+        string? decidedByContact,
+        string reasonOrNotes,
+        bool isCurrentlyDefinitive,
+        bool isFormalCorrection = false,
+        string? correctionReason = null,
+        DateTime? referenceNowUtc = null)
+    {
+        ArgumentNullException.ThrowIfNull(decision);
+
+        if (!ClientDecisionOutcomeCodes.IsValidResponseOutcome(outcomeCode))
+        {
+            throw new InvalidOperationException(
+                $"El resultado '{outcomeCode}' no es válido. Utilice Aceptado, Rechazado, SolicitaInformacion, SolicitaEvaluacion, EnEspera o CanceladoRetirado.");
+        }
+
+        if (isCurrentlyDefinitive && !isFormalCorrection)
+        {
+            throw new InvalidOperationException(
+                $"Esta presentación ya cuenta con una decisión definitiva registrada ('{decision.DecisionStatus}'). No se permite sobrescribirla silenciosamente; si requiere rectificar un error material, utilice una corrección formal auditada indicando la justificación.");
+        }
+
+        if (isFormalCorrection && (string.IsNullOrWhiteSpace(correctionReason) || correctionReason.Trim().Length < 10))
+        {
+            throw new InvalidOperationException(
+                "Para rectificar formalmente una decisión definitiva es obligatorio documentar el motivo de corrección (mínimo 10 caracteres).");
+        }
+
+        if (string.IsNullOrWhiteSpace(reasonOrNotes) || reasonOrNotes.Trim().Length < 6)
+        {
+            throw new InvalidOperationException(
+                "Es obligatorio documentar el motivo u observaciones de la respuesta del cliente (mínimo 6 caracteres).");
+        }
+
+        var nowUtc = CostaRicaTimeHelper.EnsureUtc(referenceNowUtc ?? DateTime.UtcNow);
+        var normalizedPresented = CostaRicaTimeHelper.EnsureUtc(presentedAtUtc);
+        var normalizedDecisionDate = CostaRicaTimeHelper.EnsureUtc(decisionDateUtc);
+
+        if (normalizedDecisionDate > nowUtc.AddMinutes(ClockSkewToleranceMinutes))
+        {
+            var attemptedCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedDecisionDate);
+            var currentCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(nowUtc);
+            throw new InvalidOperationException(
+                $"La fecha efectiva de respuesta ({attemptedCr} CR) no puede ubicarse en el futuro respecto al horario actual ({currentCr} CR).");
+        }
+
+        var presentedFloorUtc = CostaRicaTimeHelper.FloorToMinuteUtc(normalizedPresented);
+        if (normalizedDecisionDate < presentedFloorUtc)
+        {
+            var attemptedCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedDecisionDate);
+            var presentedCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedPresented);
+            throw new InvalidOperationException(
+                $"Inconsistencia temporal BPM: la fecha efectiva de respuesta del cliente ({attemptedCr} CR) no puede ser anterior a la presentación del finalista ({presentedCr} CR).");
+        }
+
+        if (normalizedDecisionDate < normalizedPresented && normalizedPresented <= nowUtc.AddMinutes(ClockSkewToleranceMinutes))
+        {
+            normalizedDecisionDate = normalizedPresented;
+        }
+
+        var trimmedOutcome = outcomeCode.Trim();
+        decision.DecisionStatus = ClientDecisionOutcomeCodes.MapToDatabaseStatus(trimmedOutcome);
+        decision.DecisionDateUtc = normalizedDecisionDate;
+        decision.DecidedByContact = string.IsNullOrWhiteSpace(decidedByContact) ? null : decidedByContact.Trim();
+        decision.UpdatedAtUtc = nowUtc;
+
+        return normalizedDecisionDate;
+    }
+
+    public static DateTime ValidateAndUpdateClientDecisionDeadline(
+        ClientDecision decision,
+        DateTime presentedAtUtc,
+        DateTime newDeadlineUtc,
+        string reason,
+        bool isCurrentlyDefinitiveOrClosed,
+        DateTime? referenceNowUtc = null)
+    {
+        ArgumentNullException.ThrowIfNull(decision);
+
+        if (isCurrentlyDefinitiveOrClosed)
+        {
+            throw new InvalidOperationException(
+                "No se puede actualizar la fecha límite de compromiso de un caso que ya cuenta con decisión definitiva o cierre administrativo.");
+        }
+
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length < 5)
+        {
+            throw new InvalidOperationException(
+                "Es obligatorio documentar el motivo de actualización de la fecha compromiso (mínimo 5 caracteres).");
+        }
+
+        var nowUtc = CostaRicaTimeHelper.EnsureUtc(referenceNowUtc ?? DateTime.UtcNow);
+        var normalizedPresented = CostaRicaTimeHelper.EnsureUtc(presentedAtUtc);
+        var normalizedDeadline = CostaRicaTimeHelper.EnsureUtc(newDeadlineUtc);
+
+        if (normalizedDeadline <= normalizedPresented)
+        {
+            var presentedCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedPresented);
+            throw new InvalidOperationException(
+                $"La nueva fecha límite de respuesta debe ser posterior a la fecha de presentación ({presentedCr} CR).");
+        }
+
+        if (Math.Abs((normalizedDeadline - decision.DecisionDeadlineUtc).TotalMinutes) < 1)
+        {
+            throw new InvalidOperationException(
+                "La nueva fecha límite de compromiso debe ser distinta a la fecha límite actual.");
+        }
+
+        decision.DecisionDeadlineUtc = normalizedDeadline;
+        decision.UpdatedAtUtc = nowUtc;
+        return normalizedDeadline;
+    }
+
+    public static ClientDecisionTemporalCoherenceAnalysis EvaluateClientDecisionTemporalCoherence(
+        ClientDecision decision,
+        DateTime presentedAtUtc,
+        DateTime? applicationDateUtc = null,
+        bool isBaselineSeed = false)
+    {
+        ArgumentNullException.ThrowIfNull(decision);
+
+        var normalizedPresented = CostaRicaTimeHelper.EnsureUtc(presentedAtUtc);
+        var presentedFloorUtc = CostaRicaTimeHelper.FloorToMinuteUtc(normalizedPresented);
+        var normalizedDeadline = CostaRicaTimeHelper.EnsureUtc(decision.DecisionDeadlineUtc);
+
+        if (!isBaselineSeed && applicationDateUtc.HasValue && applicationDateUtc.Value != default)
+        {
+            var appFloorUtc = CostaRicaTimeHelper.FloorToMinuteUtc(applicationDateUtc.Value);
+            if (normalizedPresented < appFloorUtc)
+            {
+                var presCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedPresented);
+                var appCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(applicationDateUtc.Value);
+                return new ClientDecisionTemporalCoherenceAnalysis(
+                    HasTemporalAnomaly: true,
+                    IsExcludedFromBpmMetrics: true,
+                    AnomalyCode: "PRESENTED_BEFORE_APPLICATION",
+                    AnomalySummary:
+                        $"Inconsistencia temporal histórica detectada: la presentación al cliente ({presCr} CR) antecede al registro de la postulación ({appCr} CR). El registro se conserva íntegro, pero se excluye de promedios BPM.");
+            }
+        }
+
+        if (normalizedDeadline < presentedFloorUtc)
+        {
+            var presCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedPresented);
+            var deadCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedDeadline);
+            return new ClientDecisionTemporalCoherenceAnalysis(
+                HasTemporalAnomaly: true,
+                IsExcludedFromBpmMetrics: true,
+                AnomalyCode: "DEADLINE_BEFORE_PRESENTATION",
+                AnomalySummary:
+                    $"Inconsistencia temporal histórica detectada: la fecha límite ({deadCr} CR) antecede a la presentación ({presCr} CR). El registro se excluye de promedios BPM.");
+        }
+
+        if (decision.DecisionDateUtc.HasValue)
+        {
+            var normalizedResponse = CostaRicaTimeHelper.EnsureUtc(decision.DecisionDateUtc.Value);
+            if (normalizedResponse < presentedFloorUtc)
+            {
+                var presCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedPresented);
+                var respCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedResponse);
+                return new ClientDecisionTemporalCoherenceAnalysis(
+                    HasTemporalAnomaly: true,
+                    IsExcludedFromBpmMetrics: true,
+                    AnomalyCode: "RESPONSE_BEFORE_PRESENTATION",
+                    AnomalySummary:
+                        $"Inconsistencia temporal histórica detectada: la fecha de respuesta ({respCr} CR) antecede a la presentación del finalista ({presCr} CR). El registro se conserva para auditoría, pero se excluye de promedios BPM.");
+            }
+        }
+
+        return new ClientDecisionTemporalCoherenceAnalysis(false, false, null, null);
     }
 }

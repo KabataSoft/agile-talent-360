@@ -379,6 +379,8 @@ public sealed partial class VacancyManagementService : IVacancyManagementService
                     .ThenInclude(h => h.SelectionStage)
             .Include(j => j.Applications)
                 .ThenInclude(a => a.Interviews)
+            .Include(j => j.Applications)
+                .ThenInclude(a => a.ClientDecision)
             .FirstOrDefaultAsync(j => j.Id == id, cancellationToken)
             ?? throw new DomainNotFoundException($"No se encontró ninguna vacante registrada con el identificador #{id}.");
 
@@ -433,7 +435,8 @@ public sealed partial class VacancyManagementService : IVacancyManagementService
                     IsBaselineBti29 = isBaselineApp,
                     IsSyntheticData = a.IsSyntheticData,
                     StageHistories = CandidateAndApplicationService.MapStageHistories(a.Histories),
-                    Interviews = InterviewManagementService.MapInterviewsToBriefSummaries(a.Interviews)
+                    Interviews = InterviewManagementService.MapInterviewsToBriefSummaries(a.Interviews),
+                    ClientDecision = ClientDecisionManagementService.MapDecisionToBriefSummary(a.ClientDecision, nowUtc)
                 };
             })
             .ToList();
@@ -990,6 +993,8 @@ public sealed partial class VacancyManagementService : IVacancyManagementService
             .Include(j => j.ResponsibleTeamMember)
             .Include(j => j.Applications)
                 .ThenInclude(a => a.CurrentSelectionStage)
+            .Include(j => j.Applications)
+                .ThenInclude(a => a.ClientDecision)
             .OrderByDescending(j => j.OpenedAtUtc)
             .ThenByDescending(j => j.Id)
             .ToListAsync(cancellationToken);
@@ -1157,6 +1162,14 @@ public sealed partial class VacancyManagementService : IVacancyManagementService
             IsDueSoon = isDueSoon,
             ApplicationsCount = j.Applications.Count,
             ActiveApplicationsCount = activeApps,
+            PresentedFinalistsCount = j.Applications.Count(a => a.ClientDecision != null),
+            PendingClientDecisionsCount = j.Applications.Count(a =>
+                a.ClientDecision != null &&
+                a.ClientDecision.DecisionStatus is ClientDecisionStatuses.Pendiente or ClientDecisionStatuses.EnEspera &&
+                ClientDecisionManagementService.ParseObservationsMetadata(a.ClientDecision.Observations).SubOutcomeCode != ClientDecisionOutcomeCodes.CanceladoRetirado),
+            ApprovedClientDecisionsCount = j.Applications.Count(a =>
+                a.ClientDecision != null &&
+                a.ClientDecision.DecisionStatus == ClientDecisionStatuses.Aceptado),
             ProgressPercentage = progressPct,
             IsBaselineBti29 = j.JobCode.StartsWith("VAC-DEMO-", StringComparison.OrdinalIgnoreCase),
             IsSyntheticData = j.IsSyntheticData,

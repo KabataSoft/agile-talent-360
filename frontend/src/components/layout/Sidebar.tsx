@@ -48,7 +48,7 @@ export const navItems: NavItem[] = [
       { id: 'talento-vacantes', label: 'Vacantes', phase: '', statusText: 'Operativo' },
       { id: 'talento-candidatos', label: 'Candidatos', phase: '', statusText: 'Operativo' },
       { id: 'talento-entrevistas', label: 'Entrevistas', phase: '', statusText: 'Operativo' },
-      { id: 'talento-seguimiento', label: 'Seguimiento', phase: 'Fase 2', statusText: 'En desarrollo' },
+      { id: 'talento-seguimiento', label: 'Seguimiento', phase: '', statusText: 'Operativo' },
     ],
   },
   {

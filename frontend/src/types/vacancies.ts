@@ -121,6 +121,10 @@ export interface VacancyListItem {
   isDueSoon: boolean;
   applicationsCount: number;
   activeApplicationsCount: number;
+  presentedFinalistsCount?: number;
+  pendingClientDecisionsCount?: number;
+  overdueClientDecisionsCount?: number;
+  approvedClientDecisionsCount?: number;
   progressPercentage: number;
   isBaselineBti29: boolean;
   isSyntheticData: boolean;
@@ -182,6 +186,7 @@ export interface VacancyApplicationSummary {
   isSyntheticData: boolean;
   stageHistories: import('./candidates').ApplicationStageHistoryItem[];
   interviews?: import('./interviews').InterviewBriefSummary[];
+  clientDecision?: import('./clientDecisions').ClientDecisionBriefSummary | null;
 }
 
 export interface VacancyAuditEntry {

@@ -42,6 +42,8 @@ interface CandidatesPageProps {
   onNavigateToClient?: (clientId: number) => void;
   onNavigateToInterview?: (interviewId: number) => void;
   onScheduleInterviewForApplication?: (applicationId: number) => void;
+  onNavigateToClientDecision?: (decisionId: number) => void;
+  onPresentFinalistForApplication?: (applicationId: number) => void;
 }
 
 export const CandidatesPage: React.FC<CandidatesPageProps> = ({
@@ -51,6 +53,8 @@ export const CandidatesPage: React.FC<CandidatesPageProps> = ({
   onNavigateToClient,
   onNavigateToInterview,
   onScheduleInterviewForApplication,
+  onNavigateToClientDecision,
+  onPresentFinalistForApplication,
 }) => {
   const [catalogs, setCatalogs] = useState<CandidateFormCatalogs | null>(null);
   const [candidates, setCandidates] = useState<CandidateListItem[]>([]);
@@ -846,6 +850,22 @@ export const CandidatesPage: React.FC<CandidatesPageProps> = ({
               ? (appId) => {
                   setSelectedDetail(null);
                   onScheduleInterviewForApplication(appId);
+                }
+              : undefined
+          }
+          onNavigateToClientDecision={
+            onNavigateToClientDecision
+              ? (decId) => {
+                  setSelectedDetail(null);
+                  onNavigateToClientDecision(decId);
+                }
+              : undefined
+          }
+          onPresentFinalistForApplication={
+            onPresentFinalistForApplication
+              ? (appId) => {
+                  setSelectedDetail(null);
+                  onPresentFinalistForApplication(appId);
                 }
               : undefined
           }
