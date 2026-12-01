@@ -433,12 +433,14 @@ public sealed partial class InterviewManagementService : IInterviewManagementSer
             PendingTotalCount = allMapped.Count(i => i.IsPendingExecution),
             RescheduledCount = allMapped.Count(i => i.Status == InterviewStatuses.Reprogramada || i.RescheduleCount > 0),
             CompletedCount = allMapped.Count(i => i.Status == InterviewStatuses.Completada),
+            BpmValidCompletedCount = allMapped.Count(i => i.Status == InterviewStatuses.Completada && !i.IsExcludedFromBpmMetrics),
+            TemporalAnomalyCount = allMapped.Count(i => i.HasTemporalAnomaly),
             CancelledCount = allMapped.Count(i => i.Status == InterviewStatuses.Cancelada && !i.IsNoShow),
             NoShowCount = allMapped.Count(i => i.IsNoShow),
             FavorableCompletedCount = allMapped.Count(i =>
                 i.Status == InterviewStatuses.Completada &&
                 (i.ResultOutcome == InterviewOutcomes.Favorable || i.ResultOutcome == InterviewOutcomes.FavorableConObservaciones)),
-            BpmScopeNote = "Los tiempos registrados corresponden exclusivamente a marcas temporales reales observadas en PostgreSQL (evaluación curricular, programación, reprogramaciones, realización efectiva e incumplimientos). Las estimaciones académicas del rediseño en Bizagi (960 a 240 min) se mantienen aisladas y nunca se mezclan con los tiempos observados."
+            BpmScopeNote = "Los tiempos registrados corresponden exclusivamente a marcas temporales reales observadas en PostgreSQL con secuencia cronológica válida. Los registros sintéticos históricos con inconsistencia temporal detectada se conservan íntegros para trazabilidad y auditoría, pero quedan excluidos de cálculos BPM. Las estimaciones académicas del rediseño en Bizagi (960 a 240 min) se mantienen aisladas."
         };
     }
 
@@ -456,6 +458,8 @@ public sealed partial class InterviewManagementService : IInterviewManagementSer
 
         var appRoundsEntities = await _dbContext.Interviews
             .AsNoTracking()
+            .Include(i => i.JobApplication!)
+                .ThenInclude(a => a.Histories)
             .Where(i => i.JobApplicationId == entity.JobApplicationId)
             .OrderBy(i => i.RoundNumber)
             .ThenBy(i => i.ScheduledAtUtc)
@@ -466,6 +470,8 @@ public sealed partial class InterviewManagementService : IInterviewManagementSer
                 .AsNoTracking()
                 .Include(i => i.JobApplication!)
                     .ThenInclude(a => a.JobPosition)
+                .Include(i => i.JobApplication!)
+                    .ThenInclude(a => a.Histories)
                 .Where(i =>
                     i.JobApplication != null &&
                     i.JobApplication.CandidateId == entity.JobApplication.CandidateId &&
@@ -525,7 +531,9 @@ public sealed partial class InterviewManagementService : IInterviewManagementSer
                             FeedbackSummary = b.FeedbackSummary,
                             IsPendingExecution = b.IsPendingExecution,
                             IsOverduePending = b.IsOverduePending,
-                            IsNoShow = b.IsNoShow
+                            IsNoShow = b.IsNoShow,
+                            HasTemporalAnomaly = b.HasTemporalAnomaly,
+                            TemporalAnomalySummary = b.TemporalAnomalySummary
                         };
                 })
                 .ToList(),
@@ -958,6 +966,8 @@ public sealed partial class InterviewManagementService : IInterviewManagementSer
                 .ThenInclude(a => a.JobPosition)
             .Include(i => i.JobApplication!)
                 .ThenInclude(a => a.Candidate)
+            .Include(i => i.JobApplication!)
+                .ThenInclude(a => a.Histories)
             .FirstOrDefaultAsync(i => i.Id == id, cancellationToken)
             ?? throw new DomainNotFoundException($"No se encontró la entrevista #{id}.");
 
@@ -1030,7 +1040,8 @@ public sealed partial class InterviewManagementService : IInterviewManagementSer
                     }
                     else
                     {
-                        var crCompleted = CostaRicaTimeHelper.ToCostaRicaTime(completedUtc).ToString("yyyy-MM-dd HH:mm");
+                        var effectiveUtc = interview.CompletedAtUtc ?? completedUtc;
+                        var crCompleted = CostaRicaTimeHelper.ToCostaRicaTime(effectiveUtc).ToString("yyyy-MM-dd HH:mm");
                         var nextStepDetail = string.IsNullOrEmpty(cleanNextStep) ? string.Empty : $" Próximo paso sugerido: {cleanNextStep}.";
                         details =
                             $"Registro manual de realización y evaluación en entrevista {auditId} (Ronda {interview.RoundNumber}): " +
@@ -1069,6 +1080,13 @@ public sealed partial class InterviewManagementService : IInterviewManagementSer
     {
         var isPending = InterviewStatuses.IsPendingExecution(i.Status);
         var isNoShow = IsNoShowRecord(i.Status, i.ResultOutcome);
+        var isBaselineSeed = i.Id <= 2 && i.IsSyntheticData;
+        var filterReachedUtc = i.JobApplication?.Histories?
+            .Where(h => h.NewStatus == JobApplicationStatuses.FiltroCurricular)
+            .OrderBy(h => h.ChangedAtUtc)
+            .Select(h => (DateTime?)h.ChangedAtUtc)
+            .FirstOrDefault();
+        var coherence = DomainWorkflowRules.EvaluateInterviewTemporalCoherence(i, isBaselineSeed, filterReachedUtc);
         var parsedMod = ParseModalityOrLocation(i.ModalityOrLocation);
         var parsedMeta = ParseFeedbackMetadata(i.FeedbackNotes);
 
@@ -1093,7 +1111,9 @@ public sealed partial class InterviewManagementService : IInterviewManagementSer
             FeedbackSummary = parsedMeta.CleanFeedback,
             IsPendingExecution = isPending,
             IsOverduePending = isPending && i.ScheduledAtUtc < nowUtc,
-            IsNoShow = isNoShow
+            IsNoShow = isNoShow,
+            HasTemporalAnomaly = coherence.HasTemporalAnomaly,
+            TemporalAnomalySummary = coherence.AnomalySummary
         };
     }
 
@@ -1285,36 +1305,55 @@ public sealed partial class InterviewManagementService : IInterviewManagementSer
         var isUpcoming = isPending && i.ScheduledAtUtc >= nowUtc;
         var isOverdue = isPending && i.ScheduledAtUtc < nowUtc;
         var isNoShow = IsNoShowRecord(i.Status, i.ResultOutcome);
+        var isBaselineSeed = i.Id <= 2 && i.IsSyntheticData;
 
         var scheduledCr = CostaRicaTimeHelper.ToCostaRicaTime(i.ScheduledAtUtc);
+        var earliestAllowedUtc = CostaRicaTimeHelper.EnsureUtc(i.ScheduledAtUtc)
+            .AddMinutes(-DomainWorkflowRules.InterviewEarlyCompletionToleranceMinutes);
 
-        // Cálculo estricto de marcas reales observadas para futuro análisis BPM (sin mezclar cifras teóricas de Bizagi)
+        // Cálculo estricto de marcas reales observadas para análisis BPM (excluyendo registros con anomalía temporal histórica)
         var filterHistory = app?.Histories
             .Where(h => h.NewStatus == JobApplicationStatuses.FiltroCurricular)
             .OrderBy(h => h.ChangedAtUtc)
             .FirstOrDefault();
 
+        var coherence = DomainWorkflowRules.EvaluateInterviewTemporalCoherence(
+            i,
+            isBaselineSeed,
+            filterHistory?.ChangedAtUtc);
+
         int? minutesFilterToReg = null;
         int? minutesFilterToExec = null;
-        if (filterHistory != null)
+        int? minutesRegToExec = null;
+        int? minutesRegToSlot = null;
+        int? minutesSchedToExec = null;
+
+        if (!coherence.IsExcludedFromBpmMetrics)
         {
-            if (i.CreatedAtUtc >= filterHistory.ChangedAtUtc)
+            if (filterHistory != null)
             {
-                minutesFilterToReg = (int)Math.Round((i.CreatedAtUtc - filterHistory.ChangedAtUtc).TotalMinutes);
+                if (i.CreatedAtUtc >= filterHistory.ChangedAtUtc)
+                {
+                    minutesFilterToReg = (int)Math.Round((i.CreatedAtUtc - filterHistory.ChangedAtUtc).TotalMinutes);
+                }
+                if (i.CompletedAtUtc.HasValue && i.CompletedAtUtc.Value >= filterHistory.ChangedAtUtc)
+                {
+                    minutesFilterToExec = (int)Math.Round((i.CompletedAtUtc.Value - filterHistory.ChangedAtUtc).TotalMinutes);
+                }
             }
-            if (i.CompletedAtUtc.HasValue && i.CompletedAtUtc.Value >= filterHistory.ChangedAtUtc)
-            {
-                minutesFilterToExec = (int)Math.Round((i.CompletedAtUtc.Value - filterHistory.ChangedAtUtc).TotalMinutes);
-            }
+
+            minutesRegToExec = i.CompletedAtUtc.HasValue && i.CompletedAtUtc.Value >= i.CreatedAtUtc
+                ? (int)Math.Round((i.CompletedAtUtc.Value - i.CreatedAtUtc).TotalMinutes)
+                : null;
+
+            minutesRegToSlot = i.ScheduledAtUtc >= i.CreatedAtUtc
+                ? (int)Math.Round((i.ScheduledAtUtc - i.CreatedAtUtc).TotalMinutes)
+                : null;
+
+            minutesSchedToExec = i.CompletedAtUtc.HasValue
+                ? (int)Math.Round((i.CompletedAtUtc.Value - i.ScheduledAtUtc).TotalMinutes)
+                : null;
         }
-
-        int? minutesRegToExec = i.CompletedAtUtc.HasValue && i.CompletedAtUtc.Value >= i.CreatedAtUtc
-            ? (int)Math.Round((i.CompletedAtUtc.Value - i.CreatedAtUtc).TotalMinutes)
-            : null;
-
-        int? minutesRegToSlot = i.ScheduledAtUtc >= i.CreatedAtUtc
-            ? (int)Math.Round((i.ScheduledAtUtc - i.CreatedAtUtc).TotalMinutes)
-            : null;
 
         var reschedules = parsedMeta.RescheduleCount > 0
             ? parsedMeta.RescheduleCount
@@ -1336,6 +1375,7 @@ public sealed partial class InterviewManagementService : IInterviewManagementSer
             ScheduledAtCostaRica = CostaRicaTimeHelper.FormatCostaRicaIso(i.ScheduledAtUtc),
             ScheduledDateCostaRica = scheduledCr.Date.ToString("yyyy-MM-dd"),
             ScheduledInputLocalCr = scheduledCr.ToString("yyyy-MM-ddTHH:mm"),
+            EarliestAllowedCompletionCostaRica = CostaRicaTimeHelper.FormatCostaRicaIso(earliestAllowedUtc),
             CompletedAtUtc = i.CompletedAtUtc,
             CompletedAtCostaRica = i.CompletedAtUtc.HasValue
                 ? CostaRicaTimeHelper.FormatCostaRicaIso(i.CompletedAtUtc.Value)
@@ -1347,6 +1387,9 @@ public sealed partial class InterviewManagementService : IInterviewManagementSer
             IsOverduePending = isOverdue,
             IsNoShow = isNoShow,
             IsEditable = isPending,
+            HasTemporalAnomaly = coherence.HasTemporalAnomaly,
+            IsExcludedFromBpmMetrics = coherence.IsExcludedFromBpmMetrics,
+            TemporalAnomalyDetail = coherence.AnomalySummary,
             ResultOutcome = i.ResultOutcome,
             ResultOutcomeDisplayName = GetOutcomeDisplayName(i.ResultOutcome),
             FeedbackNotes = parsedMeta.CleanFeedback,
@@ -1390,10 +1433,15 @@ public sealed partial class InterviewManagementService : IInterviewManagementSer
                 ObservedMinutesRegistrationToExecution = minutesRegToExec,
                 ObservedMinutesFilterToExecution = minutesFilterToExec,
                 ObservedMinutesRegistrationToScheduledSlot = minutesRegToSlot,
+                ObservedMinutesScheduledToExecution = minutesSchedToExec,
                 RescheduleCount = reschedules,
-                HasAttendanceIncidence = isNoShow || isOverdue
+                HasAttendanceIncidence = isNoShow || isOverdue,
+                HasTemporalSequenceAnomaly = coherence.HasTemporalAnomaly,
+                IsExcludedFromBpmSequenceMetrics = coherence.IsExcludedFromBpmMetrics,
+                TemporalAnomalyCode = coherence.AnomalyCode,
+                TemporalAnomalyDetail = coherence.AnomalySummary
             },
-            IsBaselineSeed = i.Id <= 2 && i.IsSyntheticData,
+            IsBaselineSeed = isBaselineSeed,
             IsSyntheticData = i.IsSyntheticData,
             CreatedAtCostaRica = CostaRicaTimeHelper.FormatCostaRicaIso(i.CreatedAtUtc),
             UpdatedAtCostaRica = i.UpdatedAtUtc.HasValue

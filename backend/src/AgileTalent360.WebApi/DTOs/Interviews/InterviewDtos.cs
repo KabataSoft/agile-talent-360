@@ -22,6 +22,8 @@ public sealed class InterviewBriefSummaryDto
     public bool IsPendingExecution { get; init; }
     public bool IsOverduePending { get; init; }
     public bool IsNoShow { get; init; }
+    public bool HasTemporalAnomaly { get; init; }
+    public string? TemporalAnomalySummary { get; init; }
 }
 
 public sealed class EligibleApplicationOptionDto
@@ -98,8 +100,13 @@ public sealed class InterviewBpmObservedTimestampsDto
     public int? ObservedMinutesRegistrationToExecution { get; init; }
     public int? ObservedMinutesFilterToExecution { get; init; }
     public int? ObservedMinutesRegistrationToScheduledSlot { get; init; }
+    public int? ObservedMinutesScheduledToExecution { get; init; }
     public int RescheduleCount { get; init; }
     public bool HasAttendanceIncidence { get; init; }
+    public bool HasTemporalSequenceAnomaly { get; init; }
+    public bool IsExcludedFromBpmSequenceMetrics { get; init; }
+    public string? TemporalAnomalyCode { get; init; }
+    public string? TemporalAnomalyDetail { get; init; }
 }
 
 public sealed class InterviewListItemDto
@@ -121,6 +128,7 @@ public sealed class InterviewListItemDto
     public string ScheduledAtCostaRica { get; init; } = string.Empty;
     public string ScheduledDateCostaRica { get; init; } = string.Empty;
     public string ScheduledInputLocalCr { get; init; } = string.Empty;
+    public string EarliestAllowedCompletionCostaRica { get; init; } = string.Empty;
 
     public DateTime? CompletedAtUtc { get; init; }
     public string? CompletedAtCostaRica { get; init; }
@@ -132,6 +140,9 @@ public sealed class InterviewListItemDto
     public bool IsOverduePending { get; init; }
     public bool IsNoShow { get; init; }
     public bool IsEditable { get; init; }
+    public bool HasTemporalAnomaly { get; init; }
+    public bool IsExcludedFromBpmMetrics { get; init; }
+    public string? TemporalAnomalyDetail { get; init; }
 
     public string? ResultOutcome { get; init; }
     public string? ResultOutcomeDisplayName { get; init; }
@@ -186,6 +197,8 @@ public sealed class InterviewsListResponseDto
     public int PendingTotalCount { get; init; }
     public int RescheduledCount { get; init; }
     public int CompletedCount { get; init; }
+    public int BpmValidCompletedCount { get; init; }
+    public int TemporalAnomalyCount { get; init; }
     public int CancelledCount { get; init; }
     public int NoShowCount { get; init; }
     public int FavorableCompletedCount { get; init; }

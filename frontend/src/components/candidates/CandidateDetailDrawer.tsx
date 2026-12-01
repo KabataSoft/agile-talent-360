@@ -5,6 +5,7 @@ import {
 } from '../../types/candidates';
 import { formatMoneyByCurrency } from '../opportunities/OpportunityDetailDrawer';
 import { getAlignmentBadgeStyle } from './ApplicationEvaluationAndStageModal';
+import { formatCostaRicaDateTime } from '../interviews/costaRicaDateFormat';
 
 interface CandidateDetailDrawerProps {
   detail: CandidateDetail;
@@ -515,10 +516,20 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                                       >
                                         {iv.statusDisplayName}
                                       </span>
+                                      {iv.hasTemporalAnomaly && (
+                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
+                                          Excluida BPM
+                                        </span>
+                                      )}
                                     </div>
                                     <p className="text-[11px] text-slate-500 mt-0.5">
-                                      {iv.scheduledAtCostaRica} · {iv.interviewerName} ·{' '}
-                                      {iv.modalityDisplayName} · Resultado:{' '}
+                                      Programada: {formatCostaRicaDateTime(iv.scheduledAtCostaRica)}
+                                      {iv.completedAtCostaRica
+                                        ? ` · Realizada: ${formatCostaRicaDateTime(
+                                            iv.completedAtCostaRica
+                                          )}`
+                                        : ''}{' '}
+                                      · {iv.interviewerName} · {iv.modalityDisplayName} · Resultado:{' '}
                                       <strong>{iv.resultOutcomeDisplayName || 'Pendiente'}</strong>
                                     </p>
                                   </div>

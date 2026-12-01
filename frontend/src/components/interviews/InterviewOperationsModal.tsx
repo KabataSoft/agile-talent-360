@@ -7,6 +7,12 @@ import {
   RecordInterviewResultPayload,
   RescheduleInterviewPayload,
 } from '../../types/interviews';
+import {
+  formatCostaRicaDateTime,
+  formatCostaRicaDateTimeLong,
+  INTERVIEW_EARLY_COMPLETION_TOLERANCE_MINUTES,
+  parseCostaRicaTimestamp,
+} from './costaRicaDateFormat';
 
 export type InterviewOperationType = 'reschedule' | 'cancel' | 'result';
 
@@ -20,6 +26,7 @@ interface InterviewOperationsModalProps {
   onReschedule: (id: number, payload: RescheduleInterviewPayload) => Promise<void>;
   onCancel: (id: number, payload: CancelInterviewPayload) => Promise<void>;
   onRecordResult: (id: number, payload: RecordInterviewResultPayload) => Promise<void>;
+  onSwitchOperation?: (nextOperation: InterviewOperationType) => void;
   onClose: () => void;
 }
 
@@ -45,6 +52,7 @@ export const InterviewOperationsModal: React.FC<InterviewOperationsModalProps> =
   onReschedule,
   onCancel,
   onRecordResult,
+  onSwitchOperation,
   onClose,
 }) => {
   const activeInterviewers = useMemo(
@@ -103,6 +111,94 @@ export const InterviewOperationsModal: React.FC<InterviewOperationsModalProps> =
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const resultTemporalValidation = useMemo(() => {
+    const scheduledDate = parseCostaRicaTimestamp(interview.scheduledAtCostaRica);
+    const earliestAllowedDate =
+      parseCostaRicaTimestamp(interview.earliestAllowedCompletionCostaRica) ??
+      (scheduledDate
+        ? new Date(
+            scheduledDate.getTime() - INTERVIEW_EARLY_COMPLETION_TOLERANCE_MINUTES * 60 * 1000
+          )
+        : null);
+    const selectedDate = parseCostaRicaTimestamp(completedAtInput);
+    const createdDate = parseCostaRicaTimestamp(interview.createdAtCostaRica);
+    const nowMs = Date.now();
+
+    const scheduledFormattedLong = formatCostaRicaDateTimeLong(interview.scheduledAtCostaRica);
+    const scheduledFormattedShort = formatCostaRicaDateTime(interview.scheduledAtCostaRica);
+    const earliestFormatted = earliestAllowedDate
+      ? formatCostaRicaDateTime(earliestAllowedDate.toISOString())
+      : scheduledFormattedShort;
+
+    if (!completedAtInput || !selectedDate) {
+      return {
+        isValid: false,
+        requiresRescheduleFirst: false,
+        scheduledFormattedLong,
+        earliestFormatted,
+        warningMessage: 'Indique la fecha y hora efectiva de realización en horario de Costa Rica.',
+      };
+    }
+
+    if (selectedDate.getTime() > nowMs + 60_000) {
+      return {
+        isValid: false,
+        requiresRescheduleFirst: false,
+        scheduledFormattedLong,
+        earliestFormatted,
+        warningMessage: `La fecha efectiva seleccionada (${formatCostaRicaDateTime(
+          completedAtInput
+        )} CR) se ubica en el futuro. Solo se pueden registrar entrevistas que ya ocurrieron.`,
+      };
+    }
+
+    if (earliestAllowedDate && selectedDate.getTime() < earliestAllowedDate.getTime()) {
+      const slotStillInFuture = earliestAllowedDate.getTime() > nowMs;
+      return {
+        isValid: false,
+        requiresRescheduleFirst: true,
+        scheduledFormattedLong,
+        earliestFormatted,
+        warningMessage: slotStillInFuture
+          ? `Esta entrevista está programada para el ${scheduledFormattedLong} (CR) y aún no alcanza su ventana permitida de realización (a partir de ${earliestFormatted} CR, con tolerancia máxima de ${INTERVIEW_EARLY_COMPLETION_TOLERANCE_MINUTES} minutos). Si la sesión se adelantó a otra fecha u hora, primero debe reprogramar formalmente la entrevista con motivo auditado.`
+          : `La fecha efectiva indicada (${formatCostaRicaDateTime(
+              completedAtInput
+            )} CR) es anterior al horario permitido (${earliestFormatted} CR, hasta ${INTERVIEW_EARLY_COMPLETION_TOLERANCE_MINUTES} minutos antes de la cita programada del ${scheduledFormattedShort} CR). Si la entrevista se adelantó de horario, primero debe reprogramarla formalmente.`,
+      };
+    }
+
+    if (!interview.isBaselineSeed && createdDate) {
+      const createdFloorMs = Math.floor(createdDate.getTime() / 60_000) * 60_000;
+      if (selectedDate.getTime() < createdFloorMs) {
+        return {
+          isValid: false,
+          requiresRescheduleFirst: false,
+          scheduledFormattedLong,
+          earliestFormatted,
+          warningMessage: `La fecha efectiva (${formatCostaRicaDateTime(
+            completedAtInput
+          )} CR) no puede ser anterior al registro de la entrevista en el sistema (${formatCostaRicaDateTime(
+            interview.createdAtCostaRica
+          )} CR) para evitar intervalos BPM inconsistentes.`,
+        };
+      }
+    }
+
+    return {
+      isValid: true,
+      requiresRescheduleFirst: false,
+      scheduledFormattedLong,
+      earliestFormatted,
+      warningMessage: null as string | null,
+    };
+  }, [
+    completedAtInput,
+    interview.createdAtCostaRica,
+    interview.earliestAllowedCompletionCostaRica,
+    interview.isBaselineSeed,
+    interview.scheduledAtCostaRica,
+  ]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -138,9 +234,12 @@ export const InterviewOperationsModal: React.FC<InterviewOperationsModalProps> =
           cancellationReason: cancellationReason.trim(),
         });
       } else {
-        if (feedbackNotes.trim().length < 5) {
+        if (!resultTemporalValidation.isValid && resultTemporalValidation.warningMessage) {
+          throw new Error(resultTemporalValidation.warningMessage);
+        }
+        if (feedbackNotes.trim().length < 8) {
           throw new Error(
-            'Registre observaciones humanas verificables de la entrevista realizada (mínimo 5 caracteres).'
+            'Registre las observaciones detalladas de la entrevista realizada (mínimo 8 caracteres).'
           );
         }
         await onRecordResult(interview.id, {
@@ -214,9 +313,10 @@ export const InterviewOperationsModal: React.FC<InterviewOperationsModalProps> =
           {operation === 'reschedule' && (
             <>
               <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-900">
-                <p className="font-bold">Cita anterior registrada:</p>
+                <p className="font-bold">Cita anterior registrada (Costa Rica · UTC-6):</p>
                 <p className="mt-0.5">
-                  {interview.scheduledAtCostaRica} · Responsable: {interview.interviewerName} ·{' '}
+                  {formatCostaRicaDateTimeLong(interview.scheduledAtCostaRica)} · Responsable:{' '}
+                  {interview.interviewerName} ·{' '}
                   {interview.modalityOrLocation || interview.modalityDisplayName}
                 </p>
               </div>
@@ -344,6 +444,57 @@ export const InterviewOperationsModal: React.FC<InterviewOperationsModalProps> =
 
           {operation === 'result' && (
             <>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    Cita programada vigente (Horario Costa Rica · UTC-6)
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#EEF2FF] text-[#4F46E5] font-semibold text-[10px] border border-indigo-200">
+                    Tolerancia operativa: hasta {INTERVIEW_EARLY_COMPLETION_TOLERANCE_MINUTES} min antes
+                  </span>
+                </div>
+                <p className="text-sm font-bold text-slate-900">
+                  {resultTemporalValidation.scheduledFormattedLong}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Responsable: <strong className="text-slate-700">{interview.interviewerName}</strong>{' '}
+                  · Modalidad: <strong className="text-slate-700">{interview.modalityDisplayName}</strong>{' '}
+                  · Habilitada desde: <strong>{resultTemporalValidation.earliestFormatted} (CR)</strong>
+                </p>
+              </div>
+
+              {!resultTemporalValidation.isValid && resultTemporalValidation.warningMessage && (
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 space-y-2.5">
+                  <div className="flex items-start gap-2">
+                    <span className="font-extrabold text-amber-700 text-sm leading-none mt-0.5">
+                      ⚠
+                    </span>
+                    <div className="space-y-1">
+                      <p className="font-bold text-amber-900">
+                        Horario de realización fuera de la ventana permitida
+                      </p>
+                      <p className="leading-relaxed text-amber-900/95">
+                        {resultTemporalValidation.warningMessage}
+                      </p>
+                    </div>
+                  </div>
+                  {resultTemporalValidation.requiresRescheduleFirst && onSwitchOperation && (
+                    <div className="pt-1 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          onSwitchOperation('reschedule');
+                        }}
+                        className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs transition-colors"
+                      >
+                        Reprogramar entrevista primero →
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="p-3.5 rounded-xl bg-[#EEF2FF]/70 border border-indigo-200 text-slate-700">
                 Registre la evaluación humana posterior a la entrevista. Esta acción actualiza el
                 estado de la entrevista a <strong>Realizada</strong>, pero{' '}

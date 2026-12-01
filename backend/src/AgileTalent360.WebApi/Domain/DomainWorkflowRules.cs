@@ -3,11 +3,19 @@ using AgileTalent360.WebApi.Models;
 
 namespace AgileTalent360.WebApi.Domain;
 
+public sealed record InterviewTemporalCoherenceAnalysis(
+    bool HasTemporalAnomaly,
+    bool IsExcludedFromBpmMetrics,
+    string? AnomalyCode,
+    string? AnomalySummary);
+
 /// <summary>
 /// Reglas de dominio críticas para garantizar las invariantes de negocio desde el Bloque 1.
 /// </summary>
 public static class DomainWorkflowRules
 {
+    public const int InterviewEarlyCompletionToleranceMinutes = 15;
+    private const int ClockSkewToleranceMinutes = 1;
     public static OpportunityStageHistory TransitionOpportunityStage(
         CommercialOpportunity opportunity,
         string targetStage,
@@ -602,11 +610,75 @@ public static class DomainWorkflowRules
         interview.UpdatedAtUtc = DateTime.UtcNow;
     }
 
+    public static InterviewTemporalCoherenceAnalysis EvaluateInterviewTemporalCoherence(
+        Interview interview,
+        bool isBaselineSeed = false,
+        DateTime? curriculumFilterReachedAtUtc = null)
+    {
+        ArgumentNullException.ThrowIfNull(interview);
+
+        if (interview.Status != InterviewStatuses.Completada || !interview.CompletedAtUtc.HasValue)
+        {
+            return new InterviewTemporalCoherenceAnalysis(false, false, null, null);
+        }
+
+        var scheduledUtc = CostaRicaTimeHelper.EnsureUtc(interview.ScheduledAtUtc);
+        var completedUtc = CostaRicaTimeHelper.EnsureUtc(interview.CompletedAtUtc.Value);
+        var earliestAllowedByScheduleUtc = scheduledUtc.AddMinutes(-InterviewEarlyCompletionToleranceMinutes);
+
+        if (completedUtc < earliestAllowedByScheduleUtc)
+        {
+            var scheduledCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(scheduledUtc);
+            var completedCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(completedUtc);
+            return new InterviewTemporalCoherenceAnalysis(
+                HasTemporalAnomaly: true,
+                IsExcludedFromBpmMetrics: true,
+                AnomalyCode: "COMPLETED_BEFORE_SCHEDULED_SLOT",
+                AnomalySummary:
+                    $"Inconsistencia temporal histórica detectada: la realización efectiva ({completedCr} CR) fue registrada antes del horario programado ({scheduledCr} CR), fuera de la tolerancia operativa de {InterviewEarlyCompletionToleranceMinutes} minutos. El registro se conserva íntegro para trazabilidad y auditoría, pero se excluye de cálculos de secuencia BPM.");
+        }
+
+        if (!isBaselineSeed && interview.CreatedAtUtc != default)
+        {
+            var createdFloorUtc = CostaRicaTimeHelper.FloorToMinuteUtc(interview.CreatedAtUtc);
+            if (completedUtc < createdFloorUtc)
+            {
+                var createdCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(interview.CreatedAtUtc);
+                var completedCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(completedUtc);
+                return new InterviewTemporalCoherenceAnalysis(
+                    HasTemporalAnomaly: true,
+                    IsExcludedFromBpmMetrics: true,
+                    AnomalyCode: "COMPLETED_BEFORE_REGISTRATION",
+                    AnomalySummary:
+                        $"Inconsistencia temporal histórica detectada: la realización efectiva ({completedCr} CR) antecede al registro de la entrevista en el sistema ({createdCr} CR). El registro se conserva íntegro, pero se excluye de cálculos de secuencia BPM.");
+            }
+        }
+
+        if (!isBaselineSeed && curriculumFilterReachedAtUtc.HasValue)
+        {
+            var filterFloorUtc = CostaRicaTimeHelper.FloorToMinuteUtc(curriculumFilterReachedAtUtc.Value);
+            if (completedUtc < filterFloorUtc)
+            {
+                var filterCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(curriculumFilterReachedAtUtc.Value);
+                var completedCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(completedUtc);
+                return new InterviewTemporalCoherenceAnalysis(
+                    HasTemporalAnomaly: true,
+                    IsExcludedFromBpmMetrics: true,
+                    AnomalyCode: "COMPLETED_BEFORE_CURRICULUM_FILTER",
+                    AnomalySummary:
+                        $"Inconsistencia temporal histórica detectada: la realización efectiva ({completedCr} CR) antecede a la etapa de Evaluación Curricular ({filterCr} CR). El registro se conserva íntegro, pero se excluye de cálculos de secuencia BPM.");
+            }
+        }
+
+        return new InterviewTemporalCoherenceAnalysis(false, false, null, null);
+    }
+
     public static void CompleteInterviewWithManualResult(
         Interview interview,
         string resultOutcome,
         string feedbackNotes,
-        DateTime completedAtUtc)
+        DateTime completedAtUtc,
+        DateTime? referenceNowUtc = null)
     {
         ArgumentNullException.ThrowIfNull(interview);
 
@@ -634,16 +706,97 @@ public static class DomainWorkflowRules
                 "Es obligatorio registrar las observaciones manuales del entrevistador (mínimo 8 caracteres).");
         }
 
+        var nowUtc = CostaRicaTimeHelper.EnsureUtc(referenceNowUtc ?? DateTime.UtcNow);
         var normalizedCompleted = CostaRicaTimeHelper.EnsureUtc(completedAtUtc);
-        if (normalizedCompleted > DateTime.UtcNow.AddMinutes(15))
+        var normalizedScheduled = CostaRicaTimeHelper.EnsureUtc(interview.ScheduledAtUtc);
+
+        if (normalizedCompleted > nowUtc.AddMinutes(ClockSkewToleranceMinutes))
         {
+            var attemptedCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedCompleted);
+            var currentCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(nowUtc);
             throw new InvalidOperationException(
-                "La fecha efectiva de realización no puede ubicarse en el futuro.");
+                $"La fecha efectiva de realización ({attemptedCr} CR) no puede ubicarse en el futuro respecto al horario actual de Costa Rica ({currentCr} CR).");
+        }
+
+        var earliestAllowedByScheduleUtc = normalizedScheduled.AddMinutes(-InterviewEarlyCompletionToleranceMinutes);
+        if (normalizedCompleted < earliestAllowedByScheduleUtc)
+        {
+            var attemptedCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedCompleted);
+            var scheduledCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedScheduled);
+            var earliestCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(earliestAllowedByScheduleUtc);
+            throw new InvalidOperationException(
+                $"No se puede registrar la entrevista como realizada el {attemptedCr} (CR) porque está programada para el {scheduledCr} (CR). " +
+                $"Solo se admite una tolerancia operativa justificada de hasta {InterviewEarlyCompletionToleranceMinutes} minutos antes del horario agendado (a partir de {earliestCr} CR). " +
+                "Si la entrevista se adelantó a otra fecha u horario, ejecute primero una reprogramación formal y auditada.");
+        }
+
+        if (interview.JobApplication?.JobPosition != null)
+        {
+            var completedCrDate = CostaRicaTimeHelper.ToCostaRicaTime(normalizedCompleted).Date;
+            var openedCrDate = CostaRicaTimeHelper.ToCostaRicaTime(interview.JobApplication.JobPosition.OpenedAtUtc).Date;
+            if (completedCrDate < openedCrDate)
+            {
+                throw new InvalidOperationException(
+                    "La fecha efectiva de realización no puede ser anterior a la fecha de apertura de la vacante.");
+            }
+        }
+
+        if (interview.JobApplication != null && interview.JobApplication.ApplicationDateUtc != default)
+        {
+            var appFloorUtc = CostaRicaTimeHelper.FloorToMinuteUtc(interview.JobApplication.ApplicationDateUtc);
+            if (normalizedCompleted < appFloorUtc)
+            {
+                var appCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(interview.JobApplication.ApplicationDateUtc);
+                throw new InvalidOperationException(
+                    $"Inconsistencia temporal BPM: la fecha efectiva de realización no puede ser anterior al registro de la postulación ({appCr} CR).");
+            }
+
+            var filterHistory = interview.JobApplication.Histories?
+                .Where(h => h.NewStatus == JobApplicationStatuses.FiltroCurricular)
+                .OrderBy(h => h.ChangedAtUtc)
+                .FirstOrDefault();
+
+            if (filterHistory != null)
+            {
+                var normalizedFilterUtc = CostaRicaTimeHelper.EnsureUtc(filterHistory.ChangedAtUtc);
+                var filterFloorUtc = CostaRicaTimeHelper.FloorToMinuteUtc(normalizedFilterUtc);
+                if (normalizedCompleted < filterFloorUtc)
+                {
+                    var filterCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedFilterUtc);
+                    throw new InvalidOperationException(
+                        $"Inconsistencia temporal BPM: la fecha efectiva de realización no puede ser anterior a la etapa de Evaluación Curricular ({filterCr} CR).");
+                }
+
+                if (normalizedCompleted < normalizedFilterUtc && normalizedFilterUtc <= nowUtc.AddMinutes(ClockSkewToleranceMinutes))
+                {
+                    normalizedCompleted = normalizedFilterUtc;
+                }
+            }
+        }
+
+        var isBaselineSeed = interview.Id > 0 && interview.Id <= 2 && interview.IsSyntheticData;
+        if (!isBaselineSeed && interview.CreatedAtUtc != default)
+        {
+            var normalizedCreated = CostaRicaTimeHelper.EnsureUtc(interview.CreatedAtUtc);
+            var createdFloorUtc = CostaRicaTimeHelper.FloorToMinuteUtc(normalizedCreated);
+            if (normalizedCompleted < createdFloorUtc)
+            {
+                var createdCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedCreated);
+                var attemptedCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedCompleted);
+                throw new InvalidOperationException(
+                    $"Inconsistencia temporal BPM: la fecha efectiva de realización ({attemptedCr} CR) no puede ser anterior al registro de programación de la entrevista en el sistema ({createdCr} CR).");
+            }
+
+            // Si el selector HTML (precisión por minuto) coincide en el mismo minuto de creación, alinear al segundo real para evitar intervalos negativos.
+            if (normalizedCompleted < normalizedCreated && normalizedCreated <= nowUtc.AddMinutes(ClockSkewToleranceMinutes))
+            {
+                normalizedCompleted = normalizedCreated;
+            }
         }
 
         interview.Status = InterviewStatuses.Completada;
         interview.ResultOutcome = resultOutcome.Trim();
         interview.CompletedAtUtc = normalizedCompleted;
-        interview.UpdatedAtUtc = DateTime.UtcNow;
+        interview.UpdatedAtUtc = nowUtc;
     }
 }

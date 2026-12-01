@@ -51,6 +51,40 @@ public static class CostaRicaTimeHelper
     public static string FormatCostaRicaIso(DateTime utcDateTime) =>
         ToCostaRicaTime(utcDateTime).ToString("yyyy-MM-ddTHH:mm:sszzz");
 
+    public static DateTime FloorToMinuteUtc(DateTime value)
+    {
+        var utc = EnsureUtc(value);
+        return new DateTime(utc.Year, utc.Month, utc.Day, utc.Hour, utc.Minute, 0, DateTimeKind.Utc);
+    }
+
+    public static string FormatCostaRicaNaturalSpanish(DateTime utcDateTime)
+    {
+        var cr = ToCostaRicaTime(utcDateTime);
+        var monthAbbr = cr.Month switch
+        {
+            1 => "ene",
+            2 => "feb",
+            3 => "mar",
+            4 => "abr",
+            5 => "may",
+            6 => "jun",
+            7 => "jul",
+            8 => "ago",
+            9 => "sep",
+            10 => "oct",
+            11 => "nov",
+            12 => "dic",
+            _ => ""
+        };
+
+        var hour24 = cr.Hour;
+        var period = hour24 >= 12 ? "p. m." : "a. m.";
+        var hour12 = hour24 % 12;
+        if (hour12 == 0) hour12 = 12;
+
+        return $"{cr.Day} {monthAbbr} {cr.Year}, {hour12}:{cr.Minute:D2} {period}";
+    }
+
     public static DateTime ConvertCostaRicaInputToUtc(DateTime input)
     {
         return input.Kind switch

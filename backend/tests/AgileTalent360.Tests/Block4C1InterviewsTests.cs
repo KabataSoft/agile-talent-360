@@ -243,7 +243,47 @@ public class Block4C1InterviewsTests
             Assert.Equal(InterviewModalities.Presencial, rescheduledR1.Interview.Modality);
             Assert.Contains("agenda ejecutiva", rescheduledR1.Interview.LastStatusReason);
 
-            // 6. Registro de realización y resultados manuales en Ronda #1 (sin IA ni avance automático de etapa)
+            // 5b. Rechazo de realización prematura: entrevista sigue programada a futuro (+3 días) y no puede completarse hoy sin reprogramar primero
+            var prematureAttemptCr = DateTime.SpecifyKind(DateTime.UtcNow.AddHours(-6), DateTimeKind.Unspecified);
+            var prematureEx = await Assert.ThrowsAsync<DomainValidationException>(() =>
+                interviewService.RecordInterviewResultAsync(
+                    scheduledR1.Interview.Id,
+                    new RecordInterviewResultRequestDto
+                    {
+                        ResultOutcome = InterviewOutcomes.Favorable,
+                        CompletedAt = prematureAttemptCr,
+                        RecordedByTeamMemberId = interviewerCarolina.TeamMemberId,
+                        FeedbackNotes = "Intento inválido de completar entrevista agendada para dentro de 3 días."
+                    }));
+            Assert.Contains("reprogramación formal y auditada", prematureEx.Message);
+
+            // 5c. Si la entrevista se adelantó a hoy, primero se ejecuta reprogramación formal y auditada dentro de la ventana operativa (ej. +10 min, dentro de tolerancia de 15 min)
+            var advancedValidSlotCr = DateTime.SpecifyKind(DateTime.UtcNow.AddHours(-6).AddMinutes(10), DateTimeKind.Unspecified);
+            var rescheduledToTodayR1 = await interviewService.RescheduleInterviewAsync(
+                scheduledR1.Interview.Id,
+                new RescheduleInterviewRequestDto
+                {
+                    NewScheduledAt = advancedValidSlotCr,
+                    Modality = InterviewModalities.Presencial,
+                    LocationOrLinkDetail = "Oficina Sabana Sur, Sala 2",
+                    Reason = "Adelanto acordado formalmente con candidato y gerencia para realizar sesión hoy."
+                });
+            Assert.Equal(2, rescheduledToTodayR1.Interview.RescheduleCount);
+
+            // 5d. Rechazo de fecha efectiva futura al registrar realización
+            var futureCompletionCr = DateTime.SpecifyKind(DateTime.UtcNow.AddHours(-6).AddHours(2), DateTimeKind.Unspecified);
+            await Assert.ThrowsAsync<DomainValidationException>(() =>
+                interviewService.RecordInterviewResultAsync(
+                    scheduledR1.Interview.Id,
+                    new RecordInterviewResultRequestDto
+                    {
+                        ResultOutcome = InterviewOutcomes.Favorable,
+                        CompletedAt = futureCompletionCr,
+                        RecordedByTeamMemberId = interviewerCarolina.TeamMemberId,
+                        FeedbackNotes = "Intento inválido con fecha efectiva futura."
+                    }));
+
+            // 6. Registro válido de realización y resultados manuales en Ronda #1 (dentro de tolerancia operativa de 15 min, sin IA ni avance automático de etapa)
             var executedSlotCr = DateTime.SpecifyKind(DateTime.UtcNow.AddHours(-6), DateTimeKind.Unspecified);
             var completedR1 = await interviewService.RecordInterviewResultAsync(
                 scheduledR1.Interview.Id,
@@ -261,10 +301,17 @@ public class Block4C1InterviewsTests
             Assert.Equal(InterviewStatuses.Completada, completedR1.Interview.Status);
             Assert.Equal("Realizada", completedR1.Interview.StatusDisplayName);
             Assert.Equal(InterviewOutcomes.Favorable, completedR1.Interview.ResultOutcome);
+            Assert.False(completedR1.Interview.HasTemporalAnomaly);
+            Assert.False(completedR1.Interview.IsExcludedFromBpmMetrics);
+            Assert.False(completedR1.Interview.BpmObserved.IsExcludedFromBpmSequenceMetrics);
             Assert.Equal("Sólido criterio arquitectónico y claridad comunicativa.", completedR1.Interview.ManualEvaluation);
             Assert.Equal("Arquitectura .NET 8, Modelado PostgreSQL, Comunicación", completedR1.Interview.ReviewedCompetencies);
             Assert.Equal("Programar segunda ronda técnica profunda.", completedR1.Interview.SuggestedNextStep);
+            Assert.NotNull(completedR1.Interview.BpmObserved.ObservedMinutesFilterToRegistration);
             Assert.NotNull(completedR1.Interview.BpmObserved.ObservedMinutesRegistrationToExecution);
+            Assert.True(completedR1.Interview.BpmObserved.ObservedMinutesRegistrationToExecution >= 0);
+            Assert.NotNull(completedR1.Interview.BpmObserved.ObservedMinutesScheduledToExecution);
+            Assert.InRange(completedR1.Interview.BpmObserved.ObservedMinutesScheduledToExecution!.Value, -15, 5);
             Assert.Equal("2. Evaluación Curricular", completedR1.Interview.ApplicationStageName); // Sigue en su etapa hasta transición explícita
 
             // Transición inválida: no se puede cancelar ni reprogramar una entrevista ya realizada
@@ -348,7 +395,26 @@ public class Block4C1InterviewsTests
             Assert.Equal(InterviewStatuses.Cancelada, cancelledVacB.Interview.Status);
             Assert.False(cancelledVacB.Interview.IsNoShow);
 
-            // 9. Persistencia real al recargar con nuevo DbContext + Filtros + Auditoría + Integración + Metabase
+            // 8b. Simular registro histórico sintético preexistente con inconsistencia temporal conocida (patrón INT-0003: programada 3 dic, realizada 30 nov)
+            var legacyAnomalousEntity = new Interview
+            {
+                JobApplicationId = appB.Id,
+                RoundNumber = 2,
+                InterviewType = "Entrevista Histórica Sintética con Anomalía Temporal",
+                ScheduledAtUtc = new DateTime(2026, 12, 3, 20, 15, 0, DateTimeKind.Utc),
+                CompletedAtUtc = new DateTime(2026, 11, 30, 22, 30, 0, DateTimeKind.Utc),
+                CreatedAtUtc = new DateTime(2026, 12, 1, 3, 48, 42, DateTimeKind.Utc),
+                InterviewerName = interviewerAndres.FullName,
+                ModalityOrLocation = "Virtual · Registro histórico de prueba",
+                Status = InterviewStatuses.Completada,
+                ResultOutcome = InterviewOutcomes.Favorable,
+                FeedbackNotes = "Registro histórico sintético preservado para trazabilidad.",
+                IsSyntheticData = true
+            };
+            db.Interviews.Add(legacyAnomalousEntity);
+            await db.SaveChangesAsync();
+
+            // 9. Persistencia real al recargar con nuevo DbContext + Filtros + Anomalía BPM + Auditoría + Integración + Metabase
             await using (var freshDb = new ApplicationDbContext(options))
             {
                 var freshAudit = new AuditService(freshDb, actorResolver);
@@ -357,10 +423,24 @@ public class Block4C1InterviewsTests
                 var freshCandidateSvc = new CandidateAndApplicationService(freshDb, freshAudit, actorResolver);
 
                 var allPersisted = await freshInterviewSvc.GetInterviewsAsync(page: 1, pageSize: 50);
-                Assert.Equal(4, allPersisted.TotalCount); // 3 rondas en Vacante A + 1 en Vacante B
-                Assert.Equal(1, allPersisted.CompletedCount); // R1 Vacante A (No asistió NO infla CompletedCount)
+                Assert.Equal(5, allPersisted.TotalCount); // 3 rondas en Vacante A + 2 en Vacante B (incluye histórico anómalo visible)
+                Assert.Equal(2, allPersisted.CompletedCount); // R1 válida + histórico conservado sin ocultar
+                Assert.Equal(1, allPersisted.BpmValidCompletedCount); // Solo R1 cuenta como secuencia BPM válida
+                Assert.Equal(1, allPersisted.TemporalAnomalyCount); // Histórico inconsistente identificado explícitamente
                 Assert.Equal(1, allPersisted.NoShowCount);
                 Assert.Equal(1, allPersisted.CancelledCount);
+
+                var anomalousReloaded = await freshInterviewSvc.GetInterviewDetailAsync(legacyAnomalousEntity.Id);
+                Assert.True(anomalousReloaded.Interview.HasTemporalAnomaly);
+                Assert.True(anomalousReloaded.Interview.IsExcludedFromBpmMetrics);
+                Assert.True(anomalousReloaded.Interview.BpmObserved.HasTemporalSequenceAnomaly);
+                Assert.True(anomalousReloaded.Interview.BpmObserved.IsExcludedFromBpmSequenceMetrics);
+                Assert.Equal("COMPLETED_BEFORE_SCHEDULED_SLOT", anomalousReloaded.Interview.BpmObserved.TemporalAnomalyCode);
+                Assert.Null(anomalousReloaded.Interview.BpmObserved.ObservedMinutesFilterToRegistration);
+                Assert.Null(anomalousReloaded.Interview.BpmObserved.ObservedMinutesRegistrationToExecution);
+                Assert.Null(anomalousReloaded.Interview.BpmObserved.ObservedMinutesFilterToExecution);
+                Assert.Null(anomalousReloaded.Interview.BpmObserved.ObservedMinutesRegistrationToScheduledSlot);
+                Assert.Null(anomalousReloaded.Interview.BpmObserved.ObservedMinutesScheduledToExecution);
 
                 // Filtro por estado NoAsistio y por modalidad Presencial
                 var onlyNoShow = await freshInterviewSvc.GetInterviewsAsync(status: InterviewStatuses.FilterNoAsistio);
@@ -395,7 +475,8 @@ public class Block4C1InterviewsTests
                 var candAppA = candDetail.Applications.First(a => a.JobPositionId == vacancyA.Vacancy.Id);
                 var candAppB = candDetail.Applications.First(a => a.JobPositionId == vacancyB.Vacancy.Id);
                 Assert.Equal(3, candAppA.Interviews.Count);
-                Assert.Single(candAppB.Interviews);
+                Assert.Equal(2, candAppB.Interviews.Count);
+                Assert.Contains(candAppB.Interviews, iv => iv.Id == legacyAnomalousEntity.Id && iv.HasTemporalAnomaly);
 
                 // Compatibilidad intacta con BTI29 y Metabase (8 vacantes VAC-DEMO-* y 15 postulaciones originales)
                 var bti29VacCount = await freshDb.JobPositions.CountAsync(jp => jp.JobCode.StartsWith("VAC-DEMO-"));
@@ -482,6 +563,150 @@ public class Block4C1InterviewsTests
                 interview,
                 DateTime.UtcNow.AddDays(3),
                 "Intento inválido sobre entrevista cancelada."));
+    }
+
+    [Fact]
+    public void DomainWorkflowRules_CompleteInterviewWithManualResult_Enforces15MinTolerance_RejectsPrematureFutureAndBpmInconsistentDates()
+    {
+        var refNowUtc = new DateTime(2026, 12, 1, 18, 0, 0, DateTimeKind.Utc); // 1 dic 2026, 12:00 p. m. CR
+
+        // Caso 1: Rechazo cuando está agendada para el 3 de diciembre y se intenta completar el 30 de noviembre (caso INT-0003)
+        var futureScheduledInterview = new Interview
+        {
+            Id = 10,
+            JobApplicationId = 16,
+            RoundNumber = 1,
+            InterviewType = "Entrevista Liderazgo Exportador",
+            CreatedAtUtc = new DateTime(2026, 12, 1, 3, 48, 42, DateTimeKind.Utc),
+            ScheduledAtUtc = new DateTime(2026, 12, 3, 20, 15, 0, DateTimeKind.Utc), // 3 dic 14:15 CR
+            InterviewerName = "Andrés Quirós Castro",
+            Status = InterviewStatuses.Reprogramada
+        };
+
+        var prematureEx = Assert.Throws<InvalidOperationException>(() =>
+            DomainWorkflowRules.CompleteInterviewWithManualResult(
+                futureScheduledInterview,
+                InterviewOutcomes.Favorable,
+                "Evaluación registrada antes de la fecha agendada.",
+                new DateTime(2026, 11, 30, 22, 30, 0, DateTimeKind.Utc), // 30 nov 16:30 CR
+                referenceNowUtc: refNowUtc));
+        Assert.Contains("reprogramación formal y auditada", prematureEx.Message);
+
+        // Caso 2: Rechazo a los 16 minutos antes del horario programado (excede tolerancia de 15 min)
+        var slotAt1200Utc = refNowUtc; // 18:00 UTC
+        var interview16MinEarly = new Interview
+        {
+            Id = 11,
+            JobApplicationId = 16,
+            RoundNumber = 1,
+            CreatedAtUtc = refNowUtc.AddHours(-2),
+            ScheduledAtUtc = slotAt1200Utc,
+            InterviewerName = "Carolina Méndez Rojas",
+            Status = InterviewStatuses.Programada
+        };
+
+        Assert.Throws<InvalidOperationException>(() =>
+            DomainWorkflowRules.CompleteInterviewWithManualResult(
+                interview16MinEarly,
+                InterviewOutcomes.Favorable,
+                "Intento 16 minutos antes del horario agendado.",
+                slotAt1200Utc.AddMinutes(-16),
+                referenceNowUtc: refNowUtc));
+
+        // Caso 3: Aceptación exacta en el borde de tolerancia operativa de 15 minutos antes
+        DomainWorkflowRules.CompleteInterviewWithManualResult(
+            interview16MinEarly,
+            InterviewOutcomes.Favorable,
+            "Inicio puntual 15 minutos antes con candidato conectado.",
+            slotAt1200Utc.AddMinutes(-15),
+            referenceNowUtc: refNowUtc);
+        Assert.Equal(InterviewStatuses.Completada, interview16MinEarly.Status);
+        Assert.Equal(slotAt1200Utc.AddMinutes(-15), interview16MinEarly.CompletedAtUtc);
+
+        // Caso 4: Rechazo de fecha efectiva futura
+        var futureAttemptInterview = new Interview
+        {
+            Id = 12,
+            JobApplicationId = 16,
+            RoundNumber = 1,
+            CreatedAtUtc = refNowUtc.AddHours(-2),
+            ScheduledAtUtc = refNowUtc.AddHours(-1),
+            InterviewerName = "Carolina Méndez Rojas",
+            Status = InterviewStatuses.Programada
+        };
+
+        Assert.Throws<InvalidOperationException>(() =>
+            DomainWorkflowRules.CompleteInterviewWithManualResult(
+                futureAttemptInterview,
+                InterviewOutcomes.Favorable,
+                "Intento con fecha efectiva futura.",
+                refNowUtc.AddMinutes(10),
+                referenceNowUtc: refNowUtc));
+
+        // Caso 5: Rechazo de inconsistencia BPM (CompletedAt anterior al registro de la entrevista en sistema)
+        var bpmInconsistentInterview = new Interview
+        {
+            Id = 13,
+            JobApplicationId = 16,
+            RoundNumber = 1,
+            CreatedAtUtc = refNowUtc.AddMinutes(-10), // Creada hace 10 min
+            ScheduledAtUtc = refNowUtc.AddMinutes(-30), // Agendada retroactivamente hace 30 min
+            InterviewerName = "Carolina Méndez Rojas",
+            Status = InterviewStatuses.Programada,
+            IsSyntheticData = true
+        };
+
+        var bpmEx = Assert.Throws<InvalidOperationException>(() =>
+            DomainWorkflowRules.CompleteInterviewWithManualResult(
+                bpmInconsistentInterview,
+                InterviewOutcomes.Favorable,
+                "Intento de completar con hora anterior al registro en sistema.",
+                refNowUtc.AddMinutes(-25),
+                referenceNowUtc: refNowUtc));
+        Assert.Contains("Inconsistencia temporal BPM", bpmEx.Message);
+    }
+
+    [Fact]
+    public void DomainWorkflowRules_EvaluateInterviewTemporalCoherence_IdentifiesInt0003Anomaly_AndPreservesBti29BaselineSeed()
+    {
+        // Réplica exacta de INT-0003 en PostgreSQL (programada 3 dic 14:15 CR, realizada 30 nov 16:30 CR)
+        var int0003 = new Interview
+        {
+            Id = 3,
+            JobApplicationId = 16,
+            RoundNumber = 1,
+            ScheduledAtUtc = new DateTime(2026, 12, 3, 20, 15, 0, DateTimeKind.Utc),
+            CompletedAtUtc = new DateTime(2026, 11, 30, 22, 30, 0, DateTimeKind.Utc),
+            CreatedAtUtc = new DateTime(2026, 12, 1, 3, 48, 42, DateTimeKind.Utc),
+            Status = InterviewStatuses.Completada,
+            ResultOutcome = InterviewOutcomes.Favorable,
+            IsSyntheticData = true
+        };
+
+        var analysisInt0003 = DomainWorkflowRules.EvaluateInterviewTemporalCoherence(int0003, isBaselineSeed: false);
+        Assert.True(analysisInt0003.HasTemporalAnomaly);
+        Assert.True(analysisInt0003.IsExcludedFromBpmMetrics);
+        Assert.Equal("COMPLETED_BEFORE_SCHEDULED_SLOT", analysisInt0003.AnomalyCode);
+        Assert.Contains("30 nov 2026", analysisInt0003.AnomalySummary);
+        Assert.Contains("3 dic 2026", analysisInt0003.AnomalySummary);
+
+        // Semilla base INT-0001 (BTI29: realizada 1h después de su cita agendada, sembrada posteriormente) NO se marca anómala
+        var int0001Seed = new Interview
+        {
+            Id = 1,
+            JobApplicationId = 1,
+            RoundNumber = 1,
+            ScheduledAtUtc = new DateTime(2026, 11, 24, 5, 33, 28, DateTimeKind.Utc),
+            CompletedAtUtc = new DateTime(2026, 11, 24, 6, 33, 28, DateTimeKind.Utc),
+            CreatedAtUtc = new DateTime(2026, 11, 28, 5, 33, 28, DateTimeKind.Utc),
+            Status = InterviewStatuses.Completada,
+            ResultOutcome = InterviewOutcomes.Favorable,
+            IsSyntheticData = true
+        };
+
+        var analysisSeed = DomainWorkflowRules.EvaluateInterviewTemporalCoherence(int0001Seed, isBaselineSeed: true);
+        Assert.False(analysisSeed.HasTemporalAnomaly);
+        Assert.False(analysisSeed.IsExcludedFromBpmMetrics);
     }
 
     [Fact]

@@ -32,6 +32,7 @@ import {
   InterviewOperationType,
 } from '../components/interviews/InterviewOperationsModal';
 import { InterviewDetailDrawer } from '../components/interviews/InterviewDetailDrawer';
+import { formatCostaRicaDateTime } from '../components/interviews/costaRicaDateFormat';
 
 interface InterviewsPageProps {
   preselectedInterviewId?: number | null;
@@ -509,7 +510,11 @@ export const InterviewsPage: React.FC<InterviewsPageProps> = ({
           <span className="text-2xl font-extrabold text-emerald-700 mt-1 block">
             {listData?.completedCount ?? '—'}
           </span>
-          <span className="text-[11px] text-slate-500 mt-0.5 block">Con dictamen manual</span>
+          <span className="text-[11px] text-slate-500 mt-0.5 block">
+            {(listData?.temporalAnomalyCount ?? 0) > 0
+              ? `Válidas BPM: ${listData?.bpmValidCompletedCount ?? 0} · ${listData?.temporalAnomalyCount} excl. hist.`
+              : 'Con dictamen manual'}
+          </span>
         </button>
 
         <button
@@ -726,7 +731,7 @@ export const InterviewsPage: React.FC<InterviewsPageProps> = ({
                   <th className="py-3.5 px-4">Ronda / Entrevista</th>
                   <th className="py-3.5 px-4">Candidato</th>
                   <th className="py-3.5 px-4">Vacante y Cliente</th>
-                  <th className="py-3.5 px-4">Fecha CR / Modalidad</th>
+                  <th className="py-3.5 px-4">Fechas (Costa Rica) / Modalidad</th>
                   <th className="py-3.5 px-4">Responsable</th>
                   <th className="py-3.5 px-4">Estado / Resultado</th>
                   <th className="py-3.5 px-4 text-right">Acciones</th>
@@ -772,8 +777,29 @@ export const InterviewsPage: React.FC<InterviewsPageProps> = ({
                       </p>
                     </td>
 
-                    <td className="py-3.5 px-4 align-top">
-                      <p className="font-bold text-slate-800">{item.scheduledAtCostaRica}</p>
+                    <td className="py-3.5 px-4 align-top space-y-1">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 block">
+                          Programada
+                        </span>
+                        <p className="font-bold text-slate-800">
+                          {formatCostaRicaDateTime(item.scheduledAtCostaRica)}
+                        </p>
+                      </div>
+                      {item.completedAtCostaRica && (
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-700 block">
+                            Realizada efectiva
+                          </span>
+                          <p
+                            className={`font-semibold ${
+                              item.hasTemporalAnomaly ? 'text-amber-800' : 'text-emerald-800'
+                            }`}
+                          >
+                            {formatCostaRicaDateTime(item.completedAtCostaRica)}
+                          </p>
+                        </div>
+                      )}
                       <p className="text-[11px] text-slate-500">
                         {item.modalityDisplayName}
                         {item.locationOrLinkDetail ? ` · ${item.locationOrLinkDetail}` : ''}
@@ -796,6 +822,14 @@ export const InterviewsPage: React.FC<InterviewsPageProps> = ({
                       <p className="text-[11px] text-slate-500 mt-1">
                         {item.resultOutcomeDisplayName || 'Pendiente'}
                       </p>
+                      {item.hasTemporalAnomaly && (
+                        <span
+                          title={item.temporalAnomalyDetail || undefined}
+                          className="inline-flex mt-1.5 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-300 text-[10px] font-bold"
+                        >
+                          Anomalía histórica · Excluida BPM
+                        </span>
+                      )}
                     </td>
 
                     <td
@@ -940,6 +974,9 @@ export const InterviewsPage: React.FC<InterviewsPageProps> = ({
           onReschedule={handleReschedule}
           onCancel={handleCancel}
           onRecordResult={handleRecordResult}
+          onSwitchOperation={(nextOp) =>
+            setOperationModalState((prev) => (prev ? { ...prev, operation: nextOp } : null))
+          }
           onClose={() => setOperationModalState(null)}
         />
       )}

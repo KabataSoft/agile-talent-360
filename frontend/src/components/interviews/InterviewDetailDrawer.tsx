@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { InterviewDetail, InterviewListItem } from '../../types/interviews';
 import { InterviewOperationType } from './InterviewOperationsModal';
+import {
+  formatCostaRicaDateTime,
+  formatCostaRicaDateTimeLong,
+} from './costaRicaDateFormat';
 
 interface InterviewDetailDrawerProps {
   detail: InterviewDetail | null;
@@ -24,8 +28,10 @@ function getStatusBadgeClass(status: string, isNoShow: boolean, isOverdue: boole
   return 'bg-indigo-100 text-indigo-800 border-indigo-200';
 }
 
-function formatMinutesDuration(minutes?: number | null): string {
+function formatMinutesDuration(minutes?: number | null, excludedByAnomaly?: boolean): string {
+  if (excludedByAnomaly) return 'Excluido (anomalía temporal)';
   if (minutes === null || minutes === undefined) return 'Pendiente de evento';
+  if (minutes < 0) return `${minutes} min (anticipada)`;
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.floor(minutes / 60);
   const rem = minutes % 60;
@@ -92,6 +98,11 @@ export const InterviewDetailDrawer: React.FC<InterviewDetailDrawerProps> = ({
                     {interview.isSyntheticData && (
                       <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-200 border border-amber-400/30 text-[10px] font-semibold">
                         Dato Simulado
+                      </span>
+                    )}
+                    {interview.hasTemporalAnomaly && (
+                      <span className="px-2 py-0.5 rounded-md bg-amber-400/25 text-amber-100 border border-amber-300/40 text-[10px] font-bold">
+                        Anomalía Temporal Histórica · Excluida BPM
                       </span>
                     )}
                   </div>
@@ -261,6 +272,17 @@ export const InterviewDetailDrawer: React.FC<InterviewDetailDrawerProps> = ({
             <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
               {activeTab === 'summary' && (
                 <>
+                  {interview.hasTemporalAnomaly && (
+                    <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 space-y-1">
+                      <p className="font-bold text-amber-900">
+                        Inconsistencia temporal histórica identificada (Excluida de métricas BPM)
+                      </p>
+                      <p className="leading-relaxed text-amber-900/95">
+                        {interview.temporalAnomalyDetail}
+                      </p>
+                    </div>
+                  )}
+
                   {/* Ficha general */}
                   <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-4">
                     <h3 className="text-sm font-bold text-slate-900">
@@ -291,17 +313,28 @@ export const InterviewDetailDrawer: React.FC<InterviewDetailDrawerProps> = ({
                           {interview.jobApplicationId}
                         </p>
                       </div>
-                      <div>
-                        <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                          Fecha y Hora Programada (Costa Rica)
-                        </span>
-                        <p className="font-bold text-slate-900 mt-0.5">
-                          {interview.scheduledAtCostaRica}
-                        </p>
-                        {interview.completedAtCostaRica && (
-                          <p className="text-emerald-700 font-semibold mt-0.5">
-                            Realizada efectivamente: {interview.completedAtCostaRica}
+                      <div className="space-y-1.5">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                            Fecha y Hora Programada (Costa Rica)
+                          </span>
+                          <p className="font-bold text-slate-900 mt-0.5">
+                            {formatCostaRicaDateTimeLong(interview.scheduledAtCostaRica)}
                           </p>
+                        </div>
+                        {interview.completedAtCostaRica && (
+                          <div>
+                            <span className="text-[10px] font-bold uppercase text-emerald-700 block">
+                              Fecha Efectiva de Realización (Costa Rica)
+                            </span>
+                            <p
+                              className={`font-semibold mt-0.5 ${
+                                interview.hasTemporalAnomaly ? 'text-amber-800' : 'text-emerald-700'
+                              }`}
+                            >
+                              {formatCostaRicaDateTimeLong(interview.completedAtCostaRica)}
+                            </p>
+                          </div>
                         )}
                       </div>
                       <div>
@@ -417,7 +450,7 @@ export const InterviewDetailDrawer: React.FC<InterviewDetailDrawerProps> = ({
                             }`}
                           >
                             <div>
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-mono font-bold text-slate-900">
                                   Ronda #{round.roundNumber}
                                 </span>
@@ -427,10 +460,20 @@ export const InterviewDetailDrawer: React.FC<InterviewDetailDrawerProps> = ({
                                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-slate-200 text-slate-700">
                                   {round.statusDisplayName}
                                 </span>
+                                {round.hasTemporalAnomaly && (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 border border-amber-300 text-amber-800">
+                                    Excluida BPM
+                                  </span>
+                                )}
                               </div>
                               <p className="text-[11px] text-slate-500 mt-1">
-                                {round.scheduledAtCostaRica} · {round.interviewerName} ·{' '}
-                                {round.modalityDisplayName} · Resultado:{' '}
+                                Programada: {formatCostaRicaDateTime(round.scheduledAtCostaRica)}
+                                {round.completedAtCostaRica
+                                  ? ` · Realizada: ${formatCostaRicaDateTime(
+                                      round.completedAtCostaRica
+                                    )}`
+                                  : ''}{' '}
+                                · {round.interviewerName} · {round.modalityDisplayName} · Resultado:{' '}
                                 {round.resultOutcomeDisplayName || 'Pendiente'}
                               </p>
                             </div>
@@ -469,7 +512,13 @@ export const InterviewDetailDrawer: React.FC<InterviewDetailDrawerProps> = ({
                               <p className="font-bold text-slate-800">{other.interviewType}</p>
                               <p className="text-[11px] text-slate-500 mt-0.5">
                                 Postulación #{other.jobApplicationId} · Ronda #{other.roundNumber} ·{' '}
-                                {other.scheduledAtCostaRica} · {other.statusDisplayName}
+                                Programada: {formatCostaRicaDateTime(other.scheduledAtCostaRica)}
+                                {other.completedAtCostaRica
+                                  ? ` · Realizada: ${formatCostaRicaDateTime(
+                                      other.completedAtCostaRica
+                                    )}`
+                                  : ''}{' '}
+                                · {other.statusDisplayName}
                               </p>
                             </div>
                             {onSelectOtherInterview && (
@@ -502,14 +551,28 @@ export const InterviewDetailDrawer: React.FC<InterviewDetailDrawerProps> = ({
                     </p>
                   </div>
 
+                  {interview.bpmObserved.isExcludedFromBpmSequenceMetrics && (
+                    <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 space-y-1">
+                      <p className="font-bold text-amber-900">
+                        Registro excluido de cálculos de secuencia BPM ({interview.bpmObserved.temporalAnomalyCode})
+                      </p>
+                      <p className="leading-relaxed text-amber-900/95">
+                        {interview.bpmObserved.temporalAnomalyDetail}
+                      </p>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
                       <span className="text-[10px] font-bold uppercase text-slate-400 block">
                         Evaluación curricular / filtro previo (CR)
                       </span>
                       <p className="font-semibold text-slate-800 mt-1">
-                        {interview.bpmObserved.curriculumFilterReachedAtCostaRica ||
-                          'Sin transición previa'}
+                        {interview.bpmObserved.curriculumFilterReachedAtCostaRica
+                          ? formatCostaRicaDateTime(
+                              interview.bpmObserved.curriculumFilterReachedAtCostaRica
+                            )
+                          : 'Sin transición previa'}
                       </p>
                     </div>
                     <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
@@ -517,7 +580,9 @@ export const InterviewDetailDrawer: React.FC<InterviewDetailDrawerProps> = ({
                         Registro de programación en sistema (CR)
                       </span>
                       <p className="font-semibold text-slate-800 mt-1">
-                        {interview.bpmObserved.interviewRegisteredAtCostaRica}
+                        {formatCostaRicaDateTime(
+                          interview.bpmObserved.interviewRegisteredAtCostaRica
+                        )}
                       </p>
                     </div>
                     <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
@@ -525,7 +590,7 @@ export const InterviewDetailDrawer: React.FC<InterviewDetailDrawerProps> = ({
                         Cita agendada (CR)
                       </span>
                       <p className="font-semibold text-slate-800 mt-1">
-                        {interview.bpmObserved.scheduledAtCostaRica}
+                        {formatCostaRicaDateTime(interview.bpmObserved.scheduledAtCostaRica)}
                       </p>
                     </div>
                     <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
@@ -533,7 +598,9 @@ export const InterviewDetailDrawer: React.FC<InterviewDetailDrawerProps> = ({
                         Realización efectiva registrada (CR)
                       </span>
                       <p className="font-semibold text-slate-800 mt-1">
-                        {interview.bpmObserved.completedAtCostaRica || 'Pendiente de realización'}
+                        {interview.bpmObserved.completedAtCostaRica
+                          ? formatCostaRicaDateTime(interview.bpmObserved.completedAtCostaRica)
+                          : 'Pendiente de realización'}
                       </p>
                     </div>
                   </div>
@@ -545,7 +612,8 @@ export const InterviewDetailDrawer: React.FC<InterviewDetailDrawerProps> = ({
                       </span>
                       <p className="text-sm font-bold text-slate-900 mt-1">
                         {formatMinutesDuration(
-                          interview.bpmObserved.observedMinutesFilterToRegistration
+                          interview.bpmObserved.observedMinutesFilterToRegistration,
+                          interview.bpmObserved.isExcludedFromBpmSequenceMetrics
                         )}
                       </p>
                     </div>
@@ -555,7 +623,8 @@ export const InterviewDetailDrawer: React.FC<InterviewDetailDrawerProps> = ({
                       </span>
                       <p className="text-sm font-bold text-slate-900 mt-1">
                         {formatMinutesDuration(
-                          interview.bpmObserved.observedMinutesRegistrationToExecution
+                          interview.bpmObserved.observedMinutesRegistrationToExecution,
+                          interview.bpmObserved.isExcludedFromBpmSequenceMetrics
                         )}
                       </p>
                     </div>
@@ -595,8 +664,8 @@ export const InterviewDetailDrawer: React.FC<InterviewDetailDrawerProps> = ({
                             <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 font-mono text-[11px] font-bold">
                               {log.action}
                             </span>
-                            <span className="text-[11px] text-slate-500 font-mono">
-                              {log.timestampCostaRica}
+                            <span className="text-[11px] text-slate-500">
+                              {formatCostaRicaDateTime(log.timestampCostaRica)} (CR)
                             </span>
                           </div>
                           <p className="text-slate-800 font-medium">

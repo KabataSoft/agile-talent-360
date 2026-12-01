@@ -35,6 +35,8 @@ export interface InterviewBriefSummary {
   isPendingExecution: boolean;
   isOverduePending: boolean;
   isNoShow: boolean;
+  hasTemporalAnomaly?: boolean;
+  temporalAnomalySummary?: string | null;
 }
 
 export interface EligibleApplicationOption {
@@ -105,8 +107,13 @@ export interface InterviewBpmObservedTimestamps {
   observedMinutesRegistrationToExecution?: number | null;
   observedMinutesFilterToExecution?: number | null;
   observedMinutesRegistrationToScheduledSlot?: number | null;
+  observedMinutesScheduledToExecution?: number | null;
   rescheduleCount: number;
   hasAttendanceIncidence: boolean;
+  hasTemporalSequenceAnomaly: boolean;
+  isExcludedFromBpmSequenceMetrics: boolean;
+  temporalAnomalyCode?: string | null;
+  temporalAnomalyDetail?: string | null;
 }
 
 export interface InterviewListItem {
@@ -127,6 +134,7 @@ export interface InterviewListItem {
   scheduledAtCostaRica: string;
   scheduledDateCostaRica: string;
   scheduledInputLocalCr: string;
+  earliestAllowedCompletionCostaRica: string;
 
   completedAtUtc?: string | null;
   completedAtCostaRica?: string | null;
@@ -138,6 +146,9 @@ export interface InterviewListItem {
   isOverduePending: boolean;
   isNoShow: boolean;
   isEditable: boolean;
+  hasTemporalAnomaly: boolean;
+  isExcludedFromBpmMetrics: boolean;
+  temporalAnomalyDetail?: string | null;
 
   resultOutcome?: string | null;
   resultOutcomeDisplayName?: string | null;
@@ -190,6 +201,8 @@ export interface InterviewsListResponse {
   pendingTotalCount: number;
   rescheduledCount: number;
   completedCount: number;
+  bpmValidCompletedCount?: number;
+  temporalAnomalyCount?: number;
   cancelledCount: number;
   noShowCount: number;
   favorableCompletedCount: number;
