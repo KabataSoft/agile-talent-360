@@ -11,8 +11,8 @@ import { InterviewsPage } from './pages/InterviewsPage';
 import { ClientDecisionsPage } from './pages/ClientDecisionsPage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
 import { ErpPage } from './pages/ErpPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { AuditPage } from './pages/AuditPage';
-import { EmptyModuleState } from './components/common/EmptyModuleState';
 import { ModuleId } from './types/navigation';
 import { DashboardEntityTargetType } from './types/dashboard';
 import { HealthCheckData } from './types/health';
@@ -361,17 +361,9 @@ export const App: React.FC = () => {
         );
       case 'reportes':
         return (
-          <EmptyModuleState
-            title="Centro de Reportes & BI"
-            phase="Fase 3"
-            description="Generación automatizada de informes ejecutivos de contratación, rotación temprana y rentabilidad por cliente."
-            plannedFeatures={[
-              'Exportación de métricas de Time to Hire y Cost per Hire a Excel y PDF.',
-              'Informes de cumplimiento de SLAs para reuniones gerenciales.',
-              'Análisis de canales de atracción con mayor efectividad.',
-              'Tableros de control para la dirección general de Agile Talent Partner S.A.'
-            ]}
-            dbEntities={['analytics_snapshots', 'bi_reports', 'export_logs']}
+          <ReportsPage
+            onNavigateToModule={setCurrentModule}
+            onNavigateToEntity={handleDashboardEntityNavigation}
           />
         );
       case 'auditoria':

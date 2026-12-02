@@ -34,6 +34,7 @@ builder.Services.AddScoped<IInterviewManagementService, InterviewManagementServi
 builder.Services.AddScoped<IClientDecisionManagementService, ClientDecisionManagementService>();
 builder.Services.AddScoped<IErpManagementService, ErpManagementService>();
 builder.Services.AddScoped<IHomeDashboardService, HomeDashboardService>();
+builder.Services.AddScoped<IManagementReportService, ManagementReportService>();
 
 // Configuración de CORS
 builder.Services.AddCors(options =>
@@ -47,6 +48,7 @@ builder.Services.AddCors(options =>
                 "http://127.0.0.1:5173")
             .AllowAnyHeader()
             .AllowAnyMethod()
+            .WithExposedHeaders("Content-Disposition", "X-Export-Row-Count", "X-Export-Truncated")
             .AllowCredentials();
     });
 });

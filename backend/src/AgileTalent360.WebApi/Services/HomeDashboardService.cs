@@ -560,7 +560,8 @@ public sealed class HomeDashboardService : IHomeDashboardService
                 $"{anomalousDec.DecisionCode} ({anomalousDec.CandidateFullName} · {anomalousDec.PositionCode}): excluido de promedios BPM por inconsistencia de secuencia.");
         }
 
-        var totalExcludedAnomalies = interviewsOverview.TemporalAnomalyCount + bpmSummary.TemporalAnomaliesExcludedCount;
+        var directDecisionAnomaliesCount = decisionsOverview.BpmComparison.ObservedAgileTalent360.ExcludedTemporalAnomalyRecordsCount;
+        var totalExcludedAnomalies = interviewsOverview.TemporalAnomalyCount + directDecisionAnomaliesCount;
 
         // Agenda real de entrevistas pendientes/próximas y compromisos de decisión del cliente
         var commitments = BuildScheduledCommitments(interviewsOverview.Items, decisionsOverview.Items);

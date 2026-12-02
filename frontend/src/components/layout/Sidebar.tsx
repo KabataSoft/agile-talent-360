@@ -77,8 +77,8 @@ export const navItems: NavItem[] = [
     id: 'reportes',
     label: 'Reportes',
     icon: 'chart',
-    phase: 'Fase 3',
-    isImplementedInPhase1: false,
+    phase: 'Bloque 6B',
+    isImplementedInPhase1: true,
   },
   {
     id: 'auditoria',

@@ -49,6 +49,7 @@ export async function fetchHealthCheck(): Promise<HealthCheckData> {
         'CRM': 'Indisponible sin API',
         'Reclutamiento y BPM': 'Indisponible sin API',
         'Operación ERP': 'Indisponible sin API',
+        'Reportes Gerenciales': 'Indisponible sin API',
       }
     };
   }

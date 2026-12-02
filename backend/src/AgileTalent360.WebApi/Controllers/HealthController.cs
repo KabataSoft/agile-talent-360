@@ -50,7 +50,8 @@ public class HealthController : ControllerBase
                 { "Servicios Contratados y Activación Operativa", "Activo (Bloque 3B)" },
                 { "Reclutamiento y Selección (Vacantes, Candidatos, Entrevistas y Decisiones BPM)", "Activo (Bloques 4A, 4B, 4C.1 y 4C.2)" },
                 { "BPM (Referencias Académicas y Seguimiento)", "Activo (Bloque 4C.2)" },
-                { "Operación ERP (Ingresos, Costos y Rentabilidad)", "Activo (Bloque 5)" }
+                { "Operación ERP (Ingresos, Costos y Rentabilidad)", "Activo (Bloque 5)" },
+                { "Reportes Gerenciales Integrados y Exportación CSV", "Activo (Bloque 6B)" }
             }
         };
 
