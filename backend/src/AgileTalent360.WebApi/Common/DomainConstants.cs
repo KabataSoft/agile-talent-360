@@ -391,3 +391,101 @@ public static class ActorTypes
     public const string UnauthenticatedLocalOperator = "UnauthenticatedLocalOperator";
     public const string DemoProtectedOperator = "DemoProtectedOperator";
 }
+
+public static class ErpEntryTypes
+{
+    public const string Registro = "Registro";
+    public const string AjusteRectificativo = "AjusteRectificativo";
+
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Registro,
+        AjusteRectificativo
+    };
+
+    public static bool IsValid(string? entryType) =>
+        !string.IsNullOrWhiteSpace(entryType) && Supported.Contains(entryType.Trim());
+}
+
+public static class RevenueEconomicStatuses
+{
+    public const string Registrado = "Registrado";
+    public const string Facturado = "Facturado";
+    public const string ParcialmenteCobrado = "ParcialmenteCobrado";
+    public const string Cobrado = "Cobrado";
+    public const string Anulado = "Anulado";
+
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Registrado,
+        Facturado,
+        ParcialmenteCobrado,
+        Cobrado,
+        Anulado
+    };
+
+    public static bool IsValid(string? status) =>
+        !string.IsNullOrWhiteSpace(status) && Supported.Contains(status.Trim());
+
+    public static bool CountsAsRecognizedRevenue(string? status) =>
+        status is Registrado or Facturado or ParcialmenteCobrado or Cobrado;
+
+    public static bool CountsAsBilled(string? status) =>
+        status is Facturado or ParcialmenteCobrado or Cobrado;
+}
+
+public static class CostNatures
+{
+    public const string Estimado = "Estimado";
+    public const string Real = "Real";
+
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Estimado,
+        Real
+    };
+
+    public static bool IsValid(string? nature) =>
+        !string.IsNullOrWhiteSpace(nature) && Supported.Contains(nature.Trim());
+}
+
+public static class CostCategories
+{
+    public const string HorasReclutamiento = "HorasReclutamiento";
+    public const string EvaluacionesEntrevistas = "EvaluacionesEntrevistas";
+    public const string ServiciosTerceros = "ServiciosTerceros";
+    public const string PublicacionesCaptacion = "PublicacionesCaptacion";
+    public const string HerramientasTecnologicas = "HerramientasTecnologicas";
+    public const string GastosOperativosServicio = "GastosOperativosServicio";
+
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        HorasReclutamiento,
+        EvaluacionesEntrevistas,
+        ServiciosTerceros,
+        PublicacionesCaptacion,
+        HerramientasTecnologicas,
+        GastosOperativosServicio
+    };
+
+    public static bool IsValid(string? category) =>
+        !string.IsNullOrWhiteSpace(category) && Supported.Contains(category.Trim());
+
+    public static string GetDisplayName(string? category) => category switch
+    {
+        HorasReclutamiento => "Horas del equipo de reclutamiento",
+        EvaluacionesEntrevistas => "Evaluaciones y entrevistas",
+        ServiciosTerceros => "Servicios de terceros",
+        PublicacionesCaptacion => "Publicaciones y captación",
+        HerramientasTecnologicas => "Herramientas tecnológicas",
+        GastosOperativosServicio => "Gastos operativos del servicio",
+        _ => category ?? "Sin categoría"
+    };
+}
+
+public static class AuditEntities
+{
+    public const string ClientDecision = "ClientDecision";
+    public const string ServiceRevenueEntry = "ServiceRevenueEntry";
+    public const string ServiceCostEntry = "ServiceCostEntry";
+}

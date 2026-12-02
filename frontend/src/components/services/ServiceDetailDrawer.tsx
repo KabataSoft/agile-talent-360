@@ -19,6 +19,7 @@ interface ServiceDetailDrawerProps {
   onNavigateToContract?: (contractId: number) => void;
   onOpenVacancy?: (vacancyId: number) => void;
   onCreateVacancyForService?: (serviceId: number) => void;
+  onOpenErpServiceEconomicDetail?: (serviceId: number) => void;
   onClose: () => void;
 }
 
@@ -96,6 +97,7 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
   onNavigateToContract,
   onOpenVacancy,
   onCreateVacancyForService,
+  onOpenErpServiceEconomicDetail,
   onClose,
 }) => {
   const { service, clientContacts, linkedVacancies, auditTrail } = detail;
@@ -199,6 +201,17 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
                 <span className="font-mono text-emerald-300">{service.contractNumber}</span> ·
                 Catálogo: <span className="text-indigo-300">{service.catalogName}</span>
               </p>
+              {onOpenErpServiceEconomicDetail && (
+                <div className="mt-2.5">
+                  <button
+                    type="button"
+                    onClick={() => onOpenErpServiceEconomicDetail(service.id)}
+                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white text-xs font-semibold shadow-sm hover:opacity-95"
+                  >
+                    Ver expediente económico (ERP) ↗
+                  </button>
+                </div>
+              )}
             </div>
 
             <button

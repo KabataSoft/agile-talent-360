@@ -47,9 +47,9 @@ public class HealthController : ControllerBase
                 { "Auditoría Transaccional", "Activo (Inmutable)" },
                 { "CRM (Clientes, Oportunidades y Contratos)", "Activo (Bloques 2A, 2B y 3A)" },
                 { "Servicios Contratados y Activación Operativa", "Activo (Bloque 3B)" },
-                { "Reclutamiento y Selección (Vacantes, Candidatos y Entrevistas)", "Activo (Bloques 4A, 4B y 4C.1)" },
-                { "BPM (Referencias Académicas)", "Activo (Referencia Aislada)" },
-                { "ERP Ligero (Finanzas)", "Planificado (Fase 3)" }
+                { "Reclutamiento y Selección (Vacantes, Candidatos, Entrevistas y Decisiones BPM)", "Activo (Bloques 4A, 4B, 4C.1 y 4C.2)" },
+                { "BPM (Referencias Académicas y Seguimiento)", "Activo (Bloque 4C.2)" },
+                { "Operación ERP (Ingresos, Costos y Rentabilidad)", "Activo (Bloque 5)" }
             }
         };
 

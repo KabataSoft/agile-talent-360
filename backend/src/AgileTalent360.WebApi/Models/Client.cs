@@ -61,4 +61,6 @@ public class Client
     public ICollection<Contract> Contracts { get; set; } = new List<Contract>();
     public ICollection<Service> Services { get; set; } = new List<Service>();
     public ICollection<JobPosition> JobPositions { get; set; } = new List<JobPosition>();
+    public ICollection<ServiceRevenueEntry> RevenueEntries { get; set; } = new List<ServiceRevenueEntry>();
+    public ICollection<ServiceCostEntry> CostEntries { get; set; } = new List<ServiceCostEntry>();
 }

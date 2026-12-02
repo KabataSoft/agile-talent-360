@@ -1233,6 +1233,309 @@ namespace AgileTalent360.WebApi.Data.Migrations
                     b.ToTable("service_catalog_items");
                 });
 
+            modelBuilder.Entity("AgileTalent360.WebApi.Models.ServiceCostEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("AdjustmentOfCostEntryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("AdjustmentReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<long>("ClientId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Concept")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<long>("ContractId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("CostCategory")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasDefaultValue("GastosOperativosServicio");
+
+                    b.Property<string>("CostCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("CostNature")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Real");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasDefaultValue("CRC");
+
+                    b.Property<string>("DocumentReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("EffectiveDateUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EntryType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Registro");
+
+                    b.Property<decimal?>("ExchangeRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<DateTime?>("ExchangeRateDateUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ExchangeRateSource")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<decimal?>("HourlyRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("HoursWorked")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<bool>("IsSyntheticData")
+                        .HasColumnType("boolean");
+
+                    b.Property<long?>("JobPositionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Observations")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("RecordedByName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<long?>("ResponsibleTeamMemberId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("ServiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdjustmentOfCostEntryId");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("CostCode")
+                        .IsUnique();
+
+                    b.HasIndex("JobPositionId");
+
+                    b.HasIndex("ResponsibleTeamMemberId");
+
+                    b.HasIndex("ContractId", "Currency");
+
+                    b.HasIndex("ServiceId", "EffectiveDateUtc");
+
+                    b.HasIndex("ServiceId", "CostNature", "CostCategory");
+
+                    b.ToTable("service_cost_entries", t =>
+                        {
+                            t.HasCheckConstraint("CK_service_cost_entries_amount_and_adjustment", "(\"EntryType\" = 'Registro' AND \"Amount\" > 0 AND \"AdjustmentOfCostEntryId\" IS NULL) OR (\"EntryType\" = 'AjusteRectificativo' AND \"Amount\" <> 0 AND \"AdjustmentOfCostEntryId\" IS NOT NULL AND \"AdjustmentReason\" IS NOT NULL AND length(trim(\"AdjustmentReason\")) >= 10)");
+
+                            t.HasCheckConstraint("CK_service_cost_entries_category", "\"CostCategory\" IN ('HorasReclutamiento', 'EvaluacionesEntrevistas', 'ServiciosTerceros', 'PublicacionesCaptacion', 'HerramientasTecnologicas', 'GastosOperativosServicio')");
+
+                            t.HasCheckConstraint("CK_service_cost_entries_currency", "\"Currency\" IN ('CRC', 'USD')");
+
+                            t.HasCheckConstraint("CK_service_cost_entries_entry_type", "\"EntryType\" IN ('Registro', 'AjusteRectificativo')");
+
+                            t.HasCheckConstraint("CK_service_cost_entries_exchange_rate", "(\"ExchangeRate\" IS NULL AND \"ExchangeRateDateUtc\" IS NULL AND \"ExchangeRateSource\" IS NULL) OR (\"ExchangeRate\" IS NOT NULL AND \"ExchangeRate\" > 0 AND \"ExchangeRateDateUtc\" IS NOT NULL AND \"ExchangeRateSource\" IS NOT NULL AND length(trim(\"ExchangeRateSource\")) > 0)");
+
+                            t.HasCheckConstraint("CK_service_cost_entries_hours_rate", "(\"HoursWorked\" IS NULL AND \"HourlyRate\" IS NULL) OR (\"HoursWorked\" IS NOT NULL AND \"HoursWorked\" > 0 AND \"HourlyRate\" IS NOT NULL AND \"HourlyRate\" > 0)");
+
+                            t.HasCheckConstraint("CK_service_cost_entries_nature", "\"CostNature\" IN ('Estimado', 'Real')");
+                        });
+                });
+
+            modelBuilder.Entity("AgileTalent360.WebApi.Models.ServiceRevenueEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("AdjustmentOfRevenueEntryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("AdjustmentReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime?>("BilledAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("ClientId")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("CollectedAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<DateTime?>("CollectedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Concept")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<long>("ContractId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasDefaultValue("CRC");
+
+                    b.Property<string>("DocumentReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("EconomicStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Registrado");
+
+                    b.Property<DateTime>("EffectiveDateUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EntryType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Registro");
+
+                    b.Property<decimal?>("ExchangeRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<DateTime?>("ExchangeRateDateUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ExchangeRateSource")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<bool>("IsSyntheticData")
+                        .HasColumnType("boolean");
+
+                    b.Property<long?>("JobPositionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Observations")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("PaymentReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("RecordedByName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<long?>("ResponsibleTeamMemberId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("RevenueCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<long>("ServiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdjustmentOfRevenueEntryId");
+
+                    b.HasIndex("JobPositionId");
+
+                    b.HasIndex("ResponsibleTeamMemberId");
+
+                    b.HasIndex("RevenueCode")
+                        .IsUnique();
+
+                    b.HasIndex("ClientId", "EconomicStatus");
+
+                    b.HasIndex("ContractId", "Currency");
+
+                    b.HasIndex("ServiceId", "EffectiveDateUtc");
+
+                    b.ToTable("service_revenue_entries", t =>
+                        {
+                            t.HasCheckConstraint("CK_service_revenue_entries_amount_and_adjustment", "(\"EntryType\" = 'Registro' AND \"Amount\" > 0 AND \"AdjustmentOfRevenueEntryId\" IS NULL) OR (\"EntryType\" = 'AjusteRectificativo' AND \"Amount\" <> 0 AND \"AdjustmentOfRevenueEntryId\" IS NOT NULL AND \"AdjustmentReason\" IS NOT NULL AND length(trim(\"AdjustmentReason\")) >= 10)");
+
+                            t.HasCheckConstraint("CK_service_revenue_entries_collection_consistency", "(\"EntryType\" = 'AjusteRectificativo' AND \"CollectedAmount\" = 0) OR (\"EntryType\" = 'Registro' AND \"CollectedAmount\" >= 0 AND \"CollectedAmount\" <= \"Amount\" AND ((\"EconomicStatus\" IN ('Registrado', 'Facturado', 'Anulado') AND \"CollectedAmount\" = 0) OR (\"EconomicStatus\" = 'ParcialmenteCobrado' AND \"CollectedAmount\" > 0 AND \"CollectedAmount\" < \"Amount\" AND \"CollectedAtUtc\" IS NOT NULL) OR (\"EconomicStatus\" = 'Cobrado' AND \"CollectedAmount\" = \"Amount\" AND \"CollectedAtUtc\" IS NOT NULL)))");
+
+                            t.HasCheckConstraint("CK_service_revenue_entries_currency", "\"Currency\" IN ('CRC', 'USD')");
+
+                            t.HasCheckConstraint("CK_service_revenue_entries_entry_type", "\"EntryType\" IN ('Registro', 'AjusteRectificativo')");
+
+                            t.HasCheckConstraint("CK_service_revenue_entries_exchange_rate", "(\"ExchangeRate\" IS NULL AND \"ExchangeRateDateUtc\" IS NULL AND \"ExchangeRateSource\" IS NULL) OR (\"ExchangeRate\" IS NOT NULL AND \"ExchangeRate\" > 0 AND \"ExchangeRateDateUtc\" IS NOT NULL AND \"ExchangeRateSource\" IS NOT NULL AND length(trim(\"ExchangeRateSource\")) > 0)");
+
+                            t.HasCheckConstraint("CK_service_revenue_entries_status", "\"EconomicStatus\" IN ('Registrado', 'Facturado', 'ParcialmenteCobrado', 'Cobrado', 'Anulado')");
+                        });
+                });
+
             modelBuilder.Entity("AgileTalent360.WebApi.Models.TeamMember", b =>
                 {
                     b.Property<long>("Id")
@@ -1504,6 +1807,102 @@ namespace AgileTalent360.WebApi.Data.Migrations
                     b.Navigation("ServiceCatalogItem");
                 });
 
+            modelBuilder.Entity("AgileTalent360.WebApi.Models.ServiceCostEntry", b =>
+                {
+                    b.HasOne("AgileTalent360.WebApi.Models.ServiceCostEntry", "AdjustmentOfCostEntry")
+                        .WithMany("Adjustments")
+                        .HasForeignKey("AdjustmentOfCostEntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AgileTalent360.WebApi.Models.Client", "Client")
+                        .WithMany("CostEntries")
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AgileTalent360.WebApi.Models.Contract", "Contract")
+                        .WithMany("CostEntries")
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AgileTalent360.WebApi.Models.JobPosition", "JobPosition")
+                        .WithMany("CostEntries")
+                        .HasForeignKey("JobPositionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AgileTalent360.WebApi.Models.TeamMember", "ResponsibleTeamMember")
+                        .WithMany("RecordedCostEntries")
+                        .HasForeignKey("ResponsibleTeamMemberId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AgileTalent360.WebApi.Models.Service", "Service")
+                        .WithMany("CostEntries")
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AdjustmentOfCostEntry");
+
+                    b.Navigation("Client");
+
+                    b.Navigation("Contract");
+
+                    b.Navigation("JobPosition");
+
+                    b.Navigation("ResponsibleTeamMember");
+
+                    b.Navigation("Service");
+                });
+
+            modelBuilder.Entity("AgileTalent360.WebApi.Models.ServiceRevenueEntry", b =>
+                {
+                    b.HasOne("AgileTalent360.WebApi.Models.ServiceRevenueEntry", "AdjustmentOfRevenueEntry")
+                        .WithMany("Adjustments")
+                        .HasForeignKey("AdjustmentOfRevenueEntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AgileTalent360.WebApi.Models.Client", "Client")
+                        .WithMany("RevenueEntries")
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AgileTalent360.WebApi.Models.Contract", "Contract")
+                        .WithMany("RevenueEntries")
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AgileTalent360.WebApi.Models.JobPosition", "JobPosition")
+                        .WithMany("RevenueEntries")
+                        .HasForeignKey("JobPositionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AgileTalent360.WebApi.Models.TeamMember", "ResponsibleTeamMember")
+                        .WithMany("RecordedRevenueEntries")
+                        .HasForeignKey("ResponsibleTeamMemberId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AgileTalent360.WebApi.Models.Service", "Service")
+                        .WithMany("RevenueEntries")
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AdjustmentOfRevenueEntry");
+
+                    b.Navigation("Client");
+
+                    b.Navigation("Contract");
+
+                    b.Navigation("JobPosition");
+
+                    b.Navigation("ResponsibleTeamMember");
+
+                    b.Navigation("Service");
+                });
+
             modelBuilder.Entity("AgileTalent360.WebApi.Models.Candidate", b =>
                 {
                     b.Navigation("Applications");
@@ -1515,9 +1914,13 @@ namespace AgileTalent360.WebApi.Data.Migrations
 
                     b.Navigation("Contracts");
 
+                    b.Navigation("CostEntries");
+
                     b.Navigation("JobPositions");
 
                     b.Navigation("Opportunities");
+
+                    b.Navigation("RevenueEntries");
 
                     b.Navigation("Services");
                 });
@@ -1535,6 +1938,10 @@ namespace AgileTalent360.WebApi.Data.Migrations
 
             modelBuilder.Entity("AgileTalent360.WebApi.Models.Contract", b =>
                 {
+                    b.Navigation("CostEntries");
+
+                    b.Navigation("RevenueEntries");
+
                     b.Navigation("Service");
                 });
 
@@ -1550,6 +1957,10 @@ namespace AgileTalent360.WebApi.Data.Migrations
             modelBuilder.Entity("AgileTalent360.WebApi.Models.JobPosition", b =>
                 {
                     b.Navigation("Applications");
+
+                    b.Navigation("CostEntries");
+
+                    b.Navigation("RevenueEntries");
                 });
 
             modelBuilder.Entity("AgileTalent360.WebApi.Models.SelectionStage", b =>
@@ -1561,7 +1972,11 @@ namespace AgileTalent360.WebApi.Data.Migrations
 
             modelBuilder.Entity("AgileTalent360.WebApi.Models.Service", b =>
                 {
+                    b.Navigation("CostEntries");
+
                     b.Navigation("JobPositions");
+
+                    b.Navigation("RevenueEntries");
                 });
 
             modelBuilder.Entity("AgileTalent360.WebApi.Models.ServiceCatalogItem", b =>
@@ -1573,11 +1988,25 @@ namespace AgileTalent360.WebApi.Data.Migrations
                     b.Navigation("Services");
                 });
 
+            modelBuilder.Entity("AgileTalent360.WebApi.Models.ServiceCostEntry", b =>
+                {
+                    b.Navigation("Adjustments");
+                });
+
+            modelBuilder.Entity("AgileTalent360.WebApi.Models.ServiceRevenueEntry", b =>
+                {
+                    b.Navigation("Adjustments");
+                });
+
             modelBuilder.Entity("AgileTalent360.WebApi.Models.TeamMember", b =>
                 {
                     b.Navigation("AssignedJobPositions");
 
                     b.Navigation("AssignedOpportunities");
+
+                    b.Navigation("RecordedCostEntries");
+
+                    b.Navigation("RecordedRevenueEntries");
                 });
 #pragma warning restore 612, 618
         }

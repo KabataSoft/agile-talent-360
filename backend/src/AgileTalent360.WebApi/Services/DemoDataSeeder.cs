@@ -86,6 +86,38 @@ public sealed class DemoDataSeeder : IDemoDataSeeder
                 Description = "Optimización de flujos de gestión humana (reservado para fases posteriores).",
                 IsOperationalInCurrentPhase = false,
                 IsActive = true
+            },
+            new ServiceCatalogItem
+            {
+                Code = "STAFFING",
+                Name = "Staffing Especializado",
+                Description = "Asignación temporal o por proyecto de talento calificado según modalidad contractual.",
+                IsOperationalInCurrentPhase = false,
+                IsActive = true
+            },
+            new ServiceCatalogItem
+            {
+                Code = "OUTSOURCING",
+                Name = "Outsourcing de Personal",
+                Description = "Administración integral de personal tercerizado bajo condiciones pactadas en contrato.",
+                IsOperationalInCurrentPhase = false,
+                IsActive = true
+            },
+            new ServiceCatalogItem
+            {
+                Code = "NOMINA",
+                Name = "Servicios de Nómina",
+                Description = "Procesamiento, cálculo y gestión administrativa de planillas corporativas.",
+                IsOperationalInCurrentPhase = false,
+                IsActive = true
+            },
+            new ServiceCatalogItem
+            {
+                Code = "CONS-RRHH",
+                Name = "Consultoría de Recursos Humanos",
+                Description = "Asesoría organizacional, compensaciones, clima laboral y desarrollo de talento.",
+                IsOperationalInCurrentPhase = false,
+                IsActive = true
             }
         };
 

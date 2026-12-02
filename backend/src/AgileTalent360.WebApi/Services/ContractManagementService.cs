@@ -47,7 +47,10 @@ public sealed partial class ContractManagementService : IContractManagementServi
         "TarifaFija",
         "PorcentajeSalarioAnual",
         "RetainerMensual",
-        "ConsultoriaPorEtapa"
+        "ConsultoriaPorEtapa",
+        "TarifaMensualPorRecurso",
+        "TarifaPorHora",
+        "AdministracionNomina"
     };
 
     [GeneratedRegex(@"\s+", RegexOptions.Compiled)]

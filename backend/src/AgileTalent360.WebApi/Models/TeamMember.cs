@@ -42,4 +42,6 @@ public class TeamMember
 
     public ICollection<JobPosition> AssignedJobPositions { get; set; } = new List<JobPosition>();
     public ICollection<CommercialOpportunity> AssignedOpportunities { get; set; } = new List<CommercialOpportunity>();
+    public ICollection<ServiceRevenueEntry> RecordedRevenueEntries { get; set; } = new List<ServiceRevenueEntry>();
+    public ICollection<ServiceCostEntry> RecordedCostEntries { get; set; } = new List<ServiceCostEntry>();
 }

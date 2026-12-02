@@ -38,6 +38,7 @@ interface ServicesPageProps {
   onNavigateToContract?: (contractId: number) => void;
   onOpenVacancy?: (vacancyId: number) => void;
   onCreateVacancyForService?: (serviceId: number) => void;
+  onOpenErpServiceEconomicDetail?: (serviceId: number) => void;
 }
 
 function formatDateShortCr(iso?: string | null): string {
@@ -62,6 +63,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
   onNavigateToContract,
   onOpenVacancy,
   onCreateVacancyForService,
+  onOpenErpServiceEconomicDetail,
 }) => {
   const [catalogs, setCatalogs] = useState<ServiceFormCatalogs | null>(null);
   const [services, setServices] = useState<ServiceListItem[]>([]);
@@ -916,6 +918,14 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
               ? (svcId) => {
                   setSelectedDetail(null);
                   onCreateVacancyForService(svcId);
+                }
+              : undefined
+          }
+          onOpenErpServiceEconomicDetail={
+            onOpenErpServiceEconomicDetail
+              ? (svcId) => {
+                  setSelectedDetail(null);
+                  onOpenErpServiceEconomicDetail(svcId);
                 }
               : undefined
           }

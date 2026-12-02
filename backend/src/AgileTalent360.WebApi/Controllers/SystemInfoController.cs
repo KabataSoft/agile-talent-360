@@ -38,7 +38,7 @@ public class SystemInfoController : ControllerBase
             Country = _config["SystemInfo:Country"] ?? "Costa Rica",
             Version = _config["SystemInfo:Version"] ?? "1.1.0-fase2-bloque1",
             Environment = _config["SystemInfo:Environment"] ?? "Development",
-            Phase = "Bloque 4C.2: Decisiones del Cliente y Seguimiento BPM Operativo",
+            Phase = "Bloque 5: Operación ERP (Ingresos, Costos, Rentabilidad e Indicadores Gerenciales)",
             DefaultCurrency = CurrencyCodes.Default,
             SupportedCurrencies = CurrencyCodes.Supported,
             ServerTimeUtc = nowUtc.ToString("o"),
@@ -51,7 +51,7 @@ public class SystemInfoController : ControllerBase
                 new { Id = "services", Name = "Servicios Contratados y Activación Operativa", Status = "Activo (Bloque 3B)", Description = "Activación controlada desde contratos aceptados, seguimiento de estados y responsable operativo." },
                 new { Id = "recruitment", Name = "Reclutamiento, Entrevistas y Decisiones Cliente", Status = "Activo (Bloques 4A, 4B, 4C.1 y 4C.2)", Description = "Vacantes, candidatos, postulaciones multi-vacante, entrevistas, presentación de finalistas, decisiones formales del cliente y seguimiento BPM." },
                 new { Id = "bpm", Name = "BPM (Comparación Académica Bizagi vs. Operación Real)", Status = "Activo (Referencia Aislada + Tiempos Observados)", Description = "Referencia académica Taller 2 (As-Is 4.985 min / To-Be 3.315 min / -33,5 %) estrictamente separada de métricas observadas reales." },
-                new { Id = "erp", Name = "ERP Ligero (Ingresos y Gastos)", Status = "Planificado (Fase 3)", Description = "Control de rentabilidad por colocación y servicios de consultoría." },
+                new { Id = "erp", Name = "Operación ERP (Ingresos, Costos y Rentabilidad)", Status = "Activo (Bloque 5)", Description = "Control económico multimoneda (CRC/USD), ingresos reconocidos/facturados/cobrados, costos estimados vs. reales, rentabilidad por servicio/cliente e indicadores gerenciales." },
                 new { Id = "audit", Name = "Auditoría y Trazabilidad", Status = "Activo (Transaccional e Inmutable)", Description = "Registro atómico e inmutable de operaciones y actores." }
             }
         };
@@ -133,6 +133,8 @@ public class SystemInfoController : ControllerBase
                 JobApplicationHistories = await _dbContext.JobApplicationHistories.CountAsync(),
                 Interviews = await _dbContext.Interviews.CountAsync(),
                 ClientDecisions = await _dbContext.ClientDecisions.CountAsync(),
+                ServiceRevenueEntries = await _dbContext.ServiceRevenueEntries.CountAsync(),
+                ServiceCostEntries = await _dbContext.ServiceCostEntries.CountAsync(),
                 AuditLogs = await _dbContext.AuditLogs.CountAsync()
             },
             OpenWeightedForecastByCurrency = weightedForecastByCurrency,

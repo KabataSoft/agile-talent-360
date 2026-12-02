@@ -1122,4 +1122,395 @@ public static class DomainWorkflowRules
 
         return new ClientDecisionTemporalCoherenceAnalysis(false, false, null, null);
     }
+
+    // =========================================================================
+    // BLOQUE 5 — OPERACIÓN ERP: REGLAS FINANCIERAS, MULTIMONEDA Y MÁRGENES
+    // =========================================================================
+
+    public sealed record ErpMarginCalculationResult(
+        decimal Revenues,
+        decimal Costs,
+        decimal NetResult,
+        decimal? MarginPercentage,
+        bool HasSufficientDataForMargin,
+        bool IsLossMaking);
+
+    public static ErpMarginCalculationResult ComputeFinancialMargin(decimal revenues, decimal costs)
+    {
+        var roundedRev = decimal.Round(revenues, 2, MidpointRounding.AwayFromZero);
+        var roundedCost = decimal.Round(costs, 2, MidpointRounding.AwayFromZero);
+        var netResult = decimal.Round(roundedRev - roundedCost, 2, MidpointRounding.AwayFromZero);
+
+        if (roundedRev <= 0m)
+        {
+            return new ErpMarginCalculationResult(
+                Revenues: roundedRev,
+                Costs: roundedCost,
+                NetResult: netResult,
+                MarginPercentage: null,
+                HasSufficientDataForMargin: false,
+                IsLossMaking: netResult < 0m);
+        }
+
+        var marginPct = decimal.Round((netResult / roundedRev) * 100m, 2, MidpointRounding.AwayFromZero);
+        return new ErpMarginCalculationResult(
+            Revenues: roundedRev,
+            Costs: roundedCost,
+            NetResult: netResult,
+            MarginPercentage: marginPct,
+            HasSufficientDataForMargin: true,
+            IsLossMaking: netResult < 0m);
+    }
+
+    public static decimal ConvertBetweenCrcAndUsd(
+        decimal amount,
+        string sourceCurrency,
+        string targetCurrency,
+        decimal explicitExchangeRateCrcPerUsd)
+    {
+        if (!CurrencyCodes.IsValid(sourceCurrency))
+        {
+            throw new InvalidOperationException($"Moneda origen '{sourceCurrency}' no soportada (solo CRC o USD).");
+        }
+
+        if (!CurrencyCodes.IsValid(targetCurrency))
+        {
+            throw new InvalidOperationException($"Moneda destino '{targetCurrency}' no soportada (solo CRC o USD).");
+        }
+
+        if (explicitExchangeRateCrcPerUsd <= 0m)
+        {
+            throw new InvalidOperationException("El tipo de cambio explícito (CRC por 1 USD) debe ser mayor que cero.");
+        }
+
+        if (string.Equals(sourceCurrency, targetCurrency, StringComparison.Ordinal))
+        {
+            return decimal.Round(amount, 2, MidpointRounding.AwayFromZero);
+        }
+
+        // source USD -> target CRC: multiplica por CRC/USD; source CRC -> target USD: divide entre CRC/USD
+        var converted = sourceCurrency == CurrencyCodes.USD
+            ? amount * explicitExchangeRateCrcPerUsd
+            : amount / explicitExchangeRateCrcPerUsd;
+
+        return decimal.Round(converted, 2, MidpointRounding.AwayFromZero);
+    }
+
+    public static void ValidateErpServiceChain(
+        Service? service,
+        long? requestedClientId = null,
+        long? requestedContractId = null,
+        JobPosition? linkedVacancy = null)
+    {
+        if (service is null)
+        {
+            throw new InvalidOperationException("El servicio contratado indicado no existe.");
+        }
+
+        if (service.Status == ServiceStatuses.PendienteActivacion)
+        {
+            throw new InvalidOperationException(
+                $"El servicio '{service.ServiceCode}' aún está pendiente de activación operativa. Active formalmente el servicio antes de registrar movimientos económicos.");
+        }
+
+        if (service.Contract is null)
+        {
+            throw new InvalidOperationException(
+                $"El servicio '{service.ServiceCode}' no cuenta con un contrato comercial asociado.");
+        }
+
+        if (!service.Contract.IsAccepted || service.Contract.Status != ContractStatuses.Aceptado)
+        {
+            throw new InvalidOperationException(
+                $"El contrato '{service.Contract.ContractNumber}' no se encuentra formalmente aceptado ('{service.Contract.Status}'). No se permiten operaciones económicas sin aceptación formal del contrato.");
+        }
+
+        if (service.ClientId != service.Contract.ClientId)
+        {
+            throw new InvalidOperationException(
+                "Inconsistencia relacional detectada entre el cliente del servicio y el cliente del contrato.");
+        }
+
+        if (requestedClientId.HasValue && requestedClientId.Value != service.ClientId)
+        {
+            throw new InvalidOperationException(
+                "El cliente indicado no coincide con la empresa cliente titular del servicio y contrato seleccionados.");
+        }
+
+        if (requestedContractId.HasValue && requestedContractId.Value != service.ContractId)
+        {
+            throw new InvalidOperationException(
+                "El contrato indicado no corresponde al contrato aceptado que respalda este servicio.");
+        }
+
+        if (linkedVacancy is not null)
+        {
+            if (linkedVacancy.ClientId != service.ClientId)
+            {
+                throw new InvalidOperationException(
+                    $"La vacante '{linkedVacancy.JobCode}' pertenece a otro cliente y no puede vincularse económicamente al servicio '{service.ServiceCode}'.");
+            }
+
+            if (linkedVacancy.ServiceId.HasValue && linkedVacancy.ServiceId.Value != service.Id)
+            {
+                throw new InvalidOperationException(
+                    $"La vacante '{linkedVacancy.JobCode}' está vinculada a otro servicio distinto y no corresponde a '{service.ServiceCode}'.");
+            }
+        }
+    }
+
+    public static (decimal? NormalizedRate, DateTime? NormalizedDateUtc, string? NormalizedSource) ValidateExchangeRateMetadata(
+        decimal? exchangeRate,
+        DateTime? exchangeRateDateUtc,
+        string? exchangeRateSource,
+        DateTime? referenceNowUtc = null)
+    {
+        var hasRate = exchangeRate.HasValue;
+        var hasDate = exchangeRateDateUtc.HasValue;
+        var hasSource = !string.IsNullOrWhiteSpace(exchangeRateSource);
+
+        if (!hasRate && !hasDate && !hasSource)
+        {
+            return (null, null, null);
+        }
+
+        if (!hasRate || !hasDate || !hasSource)
+        {
+            throw new InvalidOperationException(
+                "Para documentar una conversión de moneda es obligatorio indicar simultáneamente tipo de cambio (CRC por 1 USD), fecha de referencia y fuente oficial identificada.");
+        }
+
+        if (exchangeRate!.Value <= 0m)
+        {
+            throw new InvalidOperationException("El tipo de cambio debe ser estrictamente mayor que cero.");
+        }
+
+        var trimmedSource = exchangeRateSource!.Trim();
+        if (trimmedSource.Length < 3)
+        {
+            throw new InvalidOperationException("La fuente del tipo de cambio debe identificarse claramente (mínimo 3 caracteres, ej. 'BCCR Venta').");
+        }
+
+        var nowUtc = CostaRicaTimeHelper.EnsureUtc(referenceNowUtc ?? DateTime.UtcNow);
+        var normalizedDate = CostaRicaTimeHelper.EnsureUtc(exchangeRateDateUtc!.Value);
+        if (normalizedDate > nowUtc.AddMinutes(ClockSkewToleranceMinutes))
+        {
+            throw new InvalidOperationException("La fecha del tipo de cambio no puede ubicarse en el futuro.");
+        }
+
+        return (decimal.Round(exchangeRate.Value, 6, MidpointRounding.AwayFromZero), normalizedDate, trimmedSource);
+    }
+
+    public static DateTime ValidateEffectiveFinancialDate(
+        DateTime effectiveDateUtc,
+        Contract contract,
+        bool allowFutureEstimatedDate = false,
+        DateTime? referenceNowUtc = null)
+    {
+        ArgumentNullException.ThrowIfNull(contract);
+
+        var nowUtc = CostaRicaTimeHelper.EnsureUtc(referenceNowUtc ?? DateTime.UtcNow);
+        var normalizedEffective = CostaRicaTimeHelper.EnsureUtc(effectiveDateUtc);
+
+        if (!allowFutureEstimatedDate && normalizedEffective > nowUtc.AddMinutes(ClockSkewToleranceMinutes))
+        {
+            var attemptedCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(normalizedEffective);
+            var currentCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(nowUtc);
+            throw new InvalidOperationException(
+                $"La fecha efectiva del movimiento económico ({attemptedCr} CR) no puede ubicarse en el futuro ({currentCr} CR).");
+        }
+
+        var effectiveCrDate = CostaRicaTimeHelper.ToCostaRicaTime(normalizedEffective).Date;
+        var contractStartCrDate = CostaRicaTimeHelper.ToCostaRicaTime(contract.StartDateUtc).Date;
+        var earliestContractCrDate = contract.AcceptedAtUtc.HasValue
+            ? (CostaRicaTimeHelper.ToCostaRicaTime(contract.AcceptedAtUtc.Value).Date < contractStartCrDate
+                ? CostaRicaTimeHelper.ToCostaRicaTime(contract.AcceptedAtUtc.Value).Date
+                : contractStartCrDate)
+            : contractStartCrDate;
+
+        if (effectiveCrDate < earliestContractCrDate)
+        {
+            throw new InvalidOperationException(
+                $"La fecha efectiva del movimiento económico ({effectiveCrDate:yyyy-MM-dd}) no puede ser anterior al inicio/aceptación del contrato ({earliestContractCrDate:yyyy-MM-dd}).");
+        }
+
+        return normalizedEffective;
+    }
+
+    public static (decimal NormalizedAmount, decimal NormalizedCollected, DateTime? NormalizedBilledUtc, DateTime? NormalizedCollectedUtc)
+        ValidateRevenueRegistrationValues(
+            decimal amount,
+            string currency,
+            string economicStatus,
+            DateTime normalizedEffectiveUtc,
+            decimal? collectedAmount,
+            DateTime? billedAtUtc,
+            DateTime? collectedAtUtc,
+            string concept,
+            DateTime? referenceNowUtc = null)
+    {
+        if (string.IsNullOrWhiteSpace(concept) || concept.Trim().Length < 5)
+        {
+            throw new InvalidOperationException("El concepto del ingreso es obligatorio (mínimo 5 caracteres).");
+        }
+
+        if (!CurrencyCodes.IsValid(currency?.Trim().ToUpperInvariant()))
+        {
+            throw new InvalidOperationException($"La moneda '{currency}' no es soportada. Utilice únicamente CRC o USD.");
+        }
+
+        if (!RevenueEconomicStatuses.IsValid(economicStatus) || economicStatus == RevenueEconomicStatuses.Anulado)
+        {
+            throw new InvalidOperationException(
+                $"El estado económico '{economicStatus}' no es válido para un nuevo ingreso. Utilice Registrado, Facturado, ParcialmenteCobrado o Cobrado.");
+        }
+
+        var roundedAmount = decimal.Round(amount, 2, MidpointRounding.AwayFromZero);
+        if (roundedAmount <= 0m)
+        {
+            throw new InvalidOperationException(
+                "El monto de un registro de ingreso debe ser mayor que cero. Para disminuir un ingreso existente utilice una rectificación formal auditada.");
+        }
+
+        var nowUtc = CostaRicaTimeHelper.EnsureUtc(referenceNowUtc ?? DateTime.UtcNow);
+        var effectiveFloor = CostaRicaTimeHelper.FloorToMinuteUtc(normalizedEffectiveUtc);
+
+        DateTime? normBilled = billedAtUtc.HasValue ? CostaRicaTimeHelper.EnsureUtc(billedAtUtc.Value) : null;
+        DateTime? normCollected = collectedAtUtc.HasValue ? CostaRicaTimeHelper.EnsureUtc(collectedAtUtc.Value) : null;
+
+        if (normBilled.HasValue)
+        {
+            if (normBilled.Value > nowUtc.AddMinutes(ClockSkewToleranceMinutes))
+            {
+                throw new InvalidOperationException("La fecha de facturación/orden de cobro no puede ubicarse en el futuro.");
+            }
+            if (normBilled.Value < effectiveFloor)
+            {
+                throw new InvalidOperationException("La fecha de facturación no puede ser anterior a la fecha efectiva del ingreso.");
+            }
+        }
+
+        if (normCollected.HasValue)
+        {
+            if (normCollected.Value > nowUtc.AddMinutes(ClockSkewToleranceMinutes))
+            {
+                throw new InvalidOperationException("La fecha efectiva de cobro no puede ubicarse en el futuro.");
+            }
+            if (normCollected.Value < effectiveFloor)
+            {
+                throw new InvalidOperationException("La fecha de cobro no puede ser anterior a la fecha efectiva del ingreso.");
+            }
+        }
+
+        var roundedCollected = decimal.Round(collectedAmount ?? 0m, 2, MidpointRounding.AwayFromZero);
+        if (roundedCollected < 0m || roundedCollected > roundedAmount)
+        {
+            throw new InvalidOperationException("El importe cobrado no puede ser negativo ni superar el monto del ingreso registrado.");
+        }
+
+        switch (economicStatus)
+        {
+            case RevenueEconomicStatuses.Registrado:
+                if (roundedCollected != 0m)
+                {
+                    throw new InvalidOperationException("Un ingreso en estado 'Registrado' (pendiente de facturar/cobrar) no puede tener importe cobrado mayor que cero.");
+                }
+                return (roundedAmount, 0m, null, null);
+
+            case RevenueEconomicStatuses.Facturado:
+                if (roundedCollected != 0m)
+                {
+                    throw new InvalidOperationException("Un ingreso en estado 'Facturado' (pendiente de cobro) debe tener importe cobrado igual a cero; si recibió un pago parcial o total use 'ParcialmenteCobrado' o 'Cobrado'.");
+                }
+                return (roundedAmount, 0m, normBilled ?? normalizedEffectiveUtc, null);
+
+            case RevenueEconomicStatuses.ParcialmenteCobrado:
+                if (roundedCollected <= 0m || roundedCollected >= roundedAmount)
+                {
+                    throw new InvalidOperationException("El estado 'ParcialmenteCobrado' requiere un importe cobrado mayor que cero y menor que el monto total del ingreso.");
+                }
+                return (roundedAmount, roundedCollected, normBilled ?? normalizedEffectiveUtc, normCollected ?? normalizedEffectiveUtc);
+
+            case RevenueEconomicStatuses.Cobrado:
+                var finalCollected = roundedCollected == 0m ? roundedAmount : roundedCollected;
+                if (finalCollected != roundedAmount)
+                {
+                    throw new InvalidOperationException("El estado 'Cobrado' exige que el importe cobrado coincida exactamente con el monto total del ingreso.");
+                }
+                return (roundedAmount, roundedAmount, normBilled ?? normalizedEffectiveUtc, normCollected ?? normalizedEffectiveUtc);
+
+            default:
+                throw new InvalidOperationException($"Estado económico '{economicStatus}' no reconocido.");
+        }
+    }
+
+    public static (decimal NormalizedAmount, decimal? NormalizedHours, decimal? NormalizedHourlyRate)
+        ValidateCostRegistrationValues(
+            decimal amount,
+            string currency,
+            string costNature,
+            string costCategory,
+            decimal? hoursWorked,
+            decimal? hourlyRate,
+            string concept)
+    {
+        if (string.IsNullOrWhiteSpace(concept) || concept.Trim().Length < 5)
+        {
+            throw new InvalidOperationException("El concepto del costo operativo es obligatorio (mínimo 5 caracteres).");
+        }
+
+        if (!CurrencyCodes.IsValid(currency?.Trim().ToUpperInvariant()))
+        {
+            throw new InvalidOperationException($"La moneda '{currency}' no es soportada. Utilice únicamente CRC o USD.");
+        }
+
+        if (!CostNatures.IsValid(costNature))
+        {
+            throw new InvalidOperationException($"La naturaleza del costo '{costNature}' no es válida. Utilice 'Estimado' o 'Real'.");
+        }
+
+        if (!CostCategories.IsValid(costCategory))
+        {
+            throw new InvalidOperationException($"La categoría de costo '{costCategory}' no pertenece al catálogo operativo soportado.");
+        }
+
+        var hasHours = hoursWorked.HasValue;
+        var hasRate = hourlyRate.HasValue;
+        if (hasHours != hasRate)
+        {
+            throw new InvalidOperationException(
+                "Cuando se calcula un costo por tiempo dedicado es obligatorio especificar tanto la cantidad de horas como la tarifa horaria documentada.");
+        }
+
+        decimal? normHours = null;
+        decimal? normRate = null;
+        if (hasHours && hasRate)
+        {
+            normHours = decimal.Round(hoursWorked!.Value, 2, MidpointRounding.AwayFromZero);
+            normRate = decimal.Round(hourlyRate!.Value, 2, MidpointRounding.AwayFromZero);
+            if (normHours.Value <= 0m || normRate.Value <= 0m)
+            {
+                throw new InvalidOperationException("Las horas trabajadas y la tarifa horaria deben ser mayores que cero.");
+            }
+        }
+
+        var roundedAmount = decimal.Round(amount, 2, MidpointRounding.AwayFromZero);
+        if (roundedAmount <= 0m)
+        {
+            throw new InvalidOperationException(
+                "El importe de un registro de costo debe ser mayor que cero. Para corregir o reducir un costo registrado utilice un ajuste rectificativo auditado.");
+        }
+
+        if (normHours.HasValue && normRate.HasValue)
+        {
+            var calculated = decimal.Round(normHours.Value * normRate.Value, 2, MidpointRounding.AwayFromZero);
+            if (Math.Abs(calculated - roundedAmount) > 0.01m)
+            {
+                throw new InvalidOperationException(
+                    $"El importe indicado ({roundedAmount:N2}) no coincide con el cálculo de horas × tarifa ({normHours.Value:N2} h × {normRate.Value:N2} = {calculated:N2}).");
+            }
+        }
+
+        return (roundedAmount, normHours, normRate);
+    }
 }

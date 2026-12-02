@@ -66,6 +66,8 @@ public class Contract
     public DateTime? UpdatedAtUtc { get; set; }
 
     public Service? Service { get; set; }
+    public ICollection<ServiceRevenueEntry> RevenueEntries { get; set; } = new List<ServiceRevenueEntry>();
+    public ICollection<ServiceCostEntry> CostEntries { get; set; } = new List<ServiceCostEntry>();
 
     public void RegisterClientAcceptance(string acceptedByClientContact, DateTime? acceptedAtUtc = null)
     {

@@ -46,4 +46,6 @@ public class Service
     public DateTime? UpdatedAtUtc { get; set; }
 
     public ICollection<JobPosition> JobPositions { get; set; } = new List<JobPosition>();
+    public ICollection<ServiceRevenueEntry> RevenueEntries { get; set; } = new List<ServiceRevenueEntry>();
+    public ICollection<ServiceCostEntry> CostEntries { get; set; } = new List<ServiceCostEntry>();
 }

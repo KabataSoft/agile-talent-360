@@ -30,6 +30,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<ClientDecision> ClientDecisions => Set<ClientDecision>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
     public DbSet<SelectionStage> SelectionStages => Set<SelectionStage>();
+    public DbSet<ServiceRevenueEntry> ServiceRevenueEntries => Set<ServiceRevenueEntry>();
+    public DbSet<ServiceCostEntry> ServiceCostEntries => Set<ServiceCostEntry>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -469,6 +471,155 @@ public class ApplicationDbContext : DbContext
                 t.HasCheckConstraint(
                     "CK_selection_stages_progress",
                     "\"ProgressPercentage\" >= 0 AND \"ProgressPercentage\" <= 100");
+            });
+        });
+
+        // 19. Movimientos de Ingresos Operativos ERP (service_revenue_entries)
+        modelBuilder.Entity<ServiceRevenueEntry>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.RevenueCode).IsUnique();
+            entity.HasIndex(e => new { e.ServiceId, e.EffectiveDateUtc });
+            entity.HasIndex(e => new { e.ContractId, e.Currency });
+            entity.HasIndex(e => new { e.ClientId, e.EconomicStatus });
+
+            entity.Property(e => e.Amount).HasPrecision(18, 2);
+            entity.Property(e => e.CollectedAmount).HasPrecision(18, 2).HasDefaultValue(0m);
+            entity.Property(e => e.ExchangeRate).HasPrecision(18, 6);
+            entity.Property(e => e.Currency).HasDefaultValue(CurrencyCodes.CRC);
+            entity.Property(e => e.EntryType).HasDefaultValue(ErpEntryTypes.Registro);
+            entity.Property(e => e.EconomicStatus).HasDefaultValue(RevenueEconomicStatuses.Registrado);
+
+            entity.HasOne(e => e.Client)
+                .WithMany(c => c.RevenueEntries)
+                .HasForeignKey(e => e.ClientId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Contract)
+                .WithMany(c => c.RevenueEntries)
+                .HasForeignKey(e => e.ContractId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Service)
+                .WithMany(s => s.RevenueEntries)
+                .HasForeignKey(e => e.ServiceId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.JobPosition)
+                .WithMany(j => j.RevenueEntries)
+                .HasForeignKey(e => e.JobPositionId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.ResponsibleTeamMember)
+                .WithMany(t => t.RecordedRevenueEntries)
+                .HasForeignKey(e => e.ResponsibleTeamMemberId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.AdjustmentOfRevenueEntry)
+                .WithMany(r => r.Adjustments)
+                .HasForeignKey(e => e.AdjustmentOfRevenueEntryId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint(
+                    "CK_service_revenue_entries_currency",
+                    "\"Currency\" IN ('CRC', 'USD')");
+                t.HasCheckConstraint(
+                    "CK_service_revenue_entries_entry_type",
+                    "\"EntryType\" IN ('Registro', 'AjusteRectificativo')");
+                t.HasCheckConstraint(
+                    "CK_service_revenue_entries_status",
+                    "\"EconomicStatus\" IN ('Registrado', 'Facturado', 'ParcialmenteCobrado', 'Cobrado', 'Anulado')");
+                t.HasCheckConstraint(
+                    "CK_service_revenue_entries_amount_and_adjustment",
+                    "(\"EntryType\" = 'Registro' AND \"Amount\" > 0 AND \"AdjustmentOfRevenueEntryId\" IS NULL) OR (\"EntryType\" = 'AjusteRectificativo' AND \"Amount\" <> 0 AND \"AdjustmentOfRevenueEntryId\" IS NOT NULL AND \"AdjustmentReason\" IS NOT NULL AND length(trim(\"AdjustmentReason\")) >= 10)");
+                t.HasCheckConstraint(
+                    "CK_service_revenue_entries_collection_consistency",
+                    "(\"EntryType\" = 'AjusteRectificativo' AND \"CollectedAmount\" = 0) OR (\"EntryType\" = 'Registro' AND \"CollectedAmount\" >= 0 AND \"CollectedAmount\" <= \"Amount\" AND ((\"EconomicStatus\" IN ('Registrado', 'Facturado', 'Anulado') AND \"CollectedAmount\" = 0) OR (\"EconomicStatus\" = 'ParcialmenteCobrado' AND \"CollectedAmount\" > 0 AND \"CollectedAmount\" < \"Amount\" AND \"CollectedAtUtc\" IS NOT NULL) OR (\"EconomicStatus\" = 'Cobrado' AND \"CollectedAmount\" = \"Amount\" AND \"CollectedAtUtc\" IS NOT NULL)))");
+                t.HasCheckConstraint(
+                    "CK_service_revenue_entries_exchange_rate",
+                    "(\"ExchangeRate\" IS NULL AND \"ExchangeRateDateUtc\" IS NULL AND \"ExchangeRateSource\" IS NULL) OR (\"ExchangeRate\" IS NOT NULL AND \"ExchangeRate\" > 0 AND \"ExchangeRateDateUtc\" IS NOT NULL AND \"ExchangeRateSource\" IS NOT NULL AND length(trim(\"ExchangeRateSource\")) > 0)");
+            });
+        });
+
+        // 20. Movimientos de Costos Estimados y Reales ERP (service_cost_entries)
+        modelBuilder.Entity<ServiceCostEntry>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.CostCode).IsUnique();
+            entity.HasIndex(e => new { e.ServiceId, e.EffectiveDateUtc });
+            entity.HasIndex(e => new { e.ServiceId, e.CostNature, e.CostCategory });
+            entity.HasIndex(e => new { e.ContractId, e.Currency });
+
+            entity.Property(e => e.Amount).HasPrecision(18, 2);
+            entity.Property(e => e.HoursWorked).HasPrecision(10, 2);
+            entity.Property(e => e.HourlyRate).HasPrecision(18, 2);
+            entity.Property(e => e.ExchangeRate).HasPrecision(18, 6);
+            entity.Property(e => e.Currency).HasDefaultValue(CurrencyCodes.CRC);
+            entity.Property(e => e.CostNature).HasDefaultValue(CostNatures.Real);
+            entity.Property(e => e.EntryType).HasDefaultValue(ErpEntryTypes.Registro);
+            entity.Property(e => e.CostCategory).HasDefaultValue(CostCategories.GastosOperativosServicio);
+
+            entity.HasOne(e => e.Client)
+                .WithMany(c => c.CostEntries)
+                .HasForeignKey(e => e.ClientId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Contract)
+                .WithMany(c => c.CostEntries)
+                .HasForeignKey(e => e.ContractId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Service)
+                .WithMany(s => s.CostEntries)
+                .HasForeignKey(e => e.ServiceId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.JobPosition)
+                .WithMany(j => j.CostEntries)
+                .HasForeignKey(e => e.JobPositionId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.ResponsibleTeamMember)
+                .WithMany(t => t.RecordedCostEntries)
+                .HasForeignKey(e => e.ResponsibleTeamMemberId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.AdjustmentOfCostEntry)
+                .WithMany(c => c.Adjustments)
+                .HasForeignKey(e => e.AdjustmentOfCostEntryId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint(
+                    "CK_service_cost_entries_currency",
+                    "\"Currency\" IN ('CRC', 'USD')");
+                t.HasCheckConstraint(
+                    "CK_service_cost_entries_nature",
+                    "\"CostNature\" IN ('Estimado', 'Real')");
+                t.HasCheckConstraint(
+                    "CK_service_cost_entries_entry_type",
+                    "\"EntryType\" IN ('Registro', 'AjusteRectificativo')");
+                t.HasCheckConstraint(
+                    "CK_service_cost_entries_category",
+                    "\"CostCategory\" IN ('HorasReclutamiento', 'EvaluacionesEntrevistas', 'ServiciosTerceros', 'PublicacionesCaptacion', 'HerramientasTecnologicas', 'GastosOperativosServicio')");
+                t.HasCheckConstraint(
+                    "CK_service_cost_entries_amount_and_adjustment",
+                    "(\"EntryType\" = 'Registro' AND \"Amount\" > 0 AND \"AdjustmentOfCostEntryId\" IS NULL) OR (\"EntryType\" = 'AjusteRectificativo' AND \"Amount\" <> 0 AND \"AdjustmentOfCostEntryId\" IS NOT NULL AND \"AdjustmentReason\" IS NOT NULL AND length(trim(\"AdjustmentReason\")) >= 10)");
+                t.HasCheckConstraint(
+                    "CK_service_cost_entries_hours_rate",
+                    "(\"HoursWorked\" IS NULL AND \"HourlyRate\" IS NULL) OR (\"HoursWorked\" IS NOT NULL AND \"HoursWorked\" > 0 AND \"HourlyRate\" IS NOT NULL AND \"HourlyRate\" > 0)");
+                t.HasCheckConstraint(
+                    "CK_service_cost_entries_exchange_rate",
+                    "(\"ExchangeRate\" IS NULL AND \"ExchangeRateDateUtc\" IS NULL AND \"ExchangeRateSource\" IS NULL) OR (\"ExchangeRate\" IS NOT NULL AND \"ExchangeRate\" > 0 AND \"ExchangeRateDateUtc\" IS NOT NULL AND \"ExchangeRateSource\" IS NOT NULL AND length(trim(\"ExchangeRateSource\")) > 0)");
             });
         });
     }

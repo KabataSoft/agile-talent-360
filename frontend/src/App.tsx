@@ -50,6 +50,9 @@ export const App: React.FC = () => {
   const [preselectedApplicationForFinalist, setPreselectedApplicationForFinalist] = useState<
     number | null
   >(null);
+  const [preselectedErpServiceToOpen, setPreselectedErpServiceToOpen] = useState<number | null>(
+    null
+  );
   const [health, setHealth] = useState<HealthCheckData | null>(null);
   const [isLoadingHealth, setIsLoadingHealth] = useState(false);
 
@@ -138,6 +141,11 @@ export const App: React.FC = () => {
     setPreselectedApplicationForFinalist(applicationId);
     setPreselectedClientDecisionToOpen(null);
     setCurrentModule('talento-seguimiento');
+  }, []);
+
+  const navigateToErpServiceEconomicDetail = useCallback((serviceId: number) => {
+    setPreselectedErpServiceToOpen(serviceId);
+    setCurrentModule('erp');
   }, []);
 
   const renderModuleContent = () => {
@@ -261,53 +269,32 @@ export const App: React.FC = () => {
             onNavigateToContract={navigateToContract}
             onOpenVacancy={navigateToVacancyDetail}
             onCreateVacancyForService={navigateToCreateVacancyForService}
+            onOpenErpServiceEconomicDetail={navigateToErpServiceEconomicDetail}
           />
         );
       case 'erp':
-        return <ErpPage />;
       case 'erp-ingresos':
-        return (
-          <EmptyModuleState
-            title="Control de Ingresos por Colocación"
-            phase="Fase 3"
-            description="Administración de comisiones de colocación, facturación a clientes y proyecciones de cobro."
-            plannedFeatures={[
-              'Registro de colocaciones confirmadas y emisión de cobro.',
-              'Control de estados: Pendiente, Facturado, Cobrado.',
-              'Monedas múltiples (USD y Colones costarricenses CRC).',
-              'Informes de ingresos mensuales vs. presupuesto.'
-            ]}
-            dbEntities={['placement_invoices', 'income_ledger', 'payment_receipts']}
-          />
-        );
       case 'erp-gastos':
-        return (
-          <EmptyModuleState
-            title="Control de Gastos Operativos"
-            phase="Fase 3"
-            description="Seguimiento de egresos operativos, plataformas de reclutamiento, pruebas psicométricas y comisiones de equipo."
-            plannedFeatures={[
-              'Registro de costos directos asociados a cada proceso de selección.',
-              'Comisiones devengadas por los consultores de atracción de talento.',
-              'Gastos generales de operación y licencias tecnológicas.',
-              'Clasificación contable y comprobantes digitales.'
-            ]}
-            dbEntities={['operating_expenses', 'consultant_commissions', 'expense_categories']}
-          />
-        );
       case 'erp-rentabilidad':
         return (
-          <EmptyModuleState
-            title="Rentabilidad por Cliente y Servicio"
-            phase="Fase 3"
-            description="Análisis financiero integral de margen bruto y neto por cuenta empresarial y por tipo de servicio prestado."
-            plannedFeatures={[
-              'Margen de contribución por cliente corporativo.',
-              'Rentabilidad neta por proceso de selección cubierto.',
-              'Comparativa de rentabilidad por industria (Fintech, Médica, Servicios).',
-              'Gráficos de dispersión de costo vs. ingreso por colocación.'
-            ]}
-            dbEntities={['profitability_snapshots', 'client_margin_reports', 'financial_kpis']}
+          <ErpPage
+            activeSubView={
+              currentModule === 'erp-ingresos'
+                ? 'ingresos'
+                : currentModule === 'erp-gastos'
+                ? 'costos'
+                : currentModule === 'erp-rentabilidad'
+                ? 'rentabilidad'
+                : 'resumen'
+            }
+            onSelectModule={setCurrentModule}
+            preselectedServiceIdToOpen={preselectedErpServiceToOpen}
+            onConsumePreselection={() => setPreselectedErpServiceToOpen(null)}
+            onNavigateToClient={(cliId) => navigateToClient(cliId)}
+            onNavigateToOpportunity={(oppId) => navigateToOpportunity(oppId)}
+            onNavigateToContract={navigateToContract}
+            onNavigateToServiceOperational={navigateToServiceDetail}
+            onNavigateToVacancy={navigateToVacancyDetail}
           />
         );
       case 'reportes':

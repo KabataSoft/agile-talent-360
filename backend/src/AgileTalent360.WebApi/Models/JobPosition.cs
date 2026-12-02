@@ -84,4 +84,6 @@ public class JobPosition
     public DateTime? UpdatedAtUtc { get; set; }
 
     public ICollection<JobApplication> Applications { get; set; } = new List<JobApplication>();
+    public ICollection<ServiceRevenueEntry> RevenueEntries { get; set; } = new List<ServiceRevenueEntry>();
+    public ICollection<ServiceCostEntry> CostEntries { get; set; } = new List<ServiceCostEntry>();
 }

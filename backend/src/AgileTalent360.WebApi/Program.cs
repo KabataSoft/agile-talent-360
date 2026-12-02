@@ -32,6 +32,7 @@ builder.Services.AddScoped<IVacancyManagementService, VacancyManagementService>(
 builder.Services.AddScoped<ICandidateAndApplicationService, CandidateAndApplicationService>();
 builder.Services.AddScoped<IInterviewManagementService, InterviewManagementService>();
 builder.Services.AddScoped<IClientDecisionManagementService, ClientDecisionManagementService>();
+builder.Services.AddScoped<IErpManagementService, ErpManagementService>();
 
 // Configuración de CORS
 builder.Services.AddCors(options =>
