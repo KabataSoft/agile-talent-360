@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { hasPermission } from '../services/auth';
 import {
   formatErpMargin,
   formatErpMoney,
@@ -360,6 +361,9 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
     try {
       const cat = await fetchReportsCatalog();
       setCatalog(cat);
+      setSelectedFamily(current => cat.families.some(family => family.key === current)
+        ? current : cat.families[0]?.key ?? current);
+      setFilters(current => ({ ...current, contractId: cat.contracts?.length ? current.contractId : '', page: 1 }));
     } catch (err: any) {
       setCatalogError(
         err?.message || 'No fue posible cargar el catálogo de reportes desde PostgreSQL.'
@@ -380,6 +384,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
 
   const supportsFilter = useCallback(
     (key: ReportFilterKey): boolean => {
+      if (key === 'contractId' && !hasPermission('Reports.Commercial')) return false;
       if (!activeFamilyDescriptor) return true;
       return activeFamilyDescriptor.supportedFilters.includes(key);
     },
@@ -390,6 +395,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
     (nextKey: ReportFamilyKey) => {
       if (nextKey === selectedFamily) return;
       const nextDescriptor = catalog?.families.find((f) => f.key === nextKey);
+      if (!nextDescriptor) return;
       const allowed = new Set<ReportFilterKey>(nextDescriptor?.supportedFilters ?? []);
 
       setCsvFeedback(null);
@@ -417,6 +423,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
     let isCancelled = false;
 
     const loadActiveReport = async () => {
+      if (!activeFamilyDescriptor || isLoadingCatalog || catalogError) return;
       if (filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo) {
         setReportError(
           "El rango de fechas es inválido: la fecha 'Desde' no puede ser posterior a la fecha 'Hasta'."
@@ -472,7 +479,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
     return () => {
       isCancelled = true;
     };
-  }, [selectedFamily, filters, refreshCounter]);
+  }, [selectedFamily, filters, refreshCounter, activeFamilyDescriptor, isLoadingCatalog, catalogError]);
 
   const handleOriginNavigation = useCallback(
     (link: ReportOriginLink) => {
@@ -501,6 +508,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
   );
 
   const handleExportCsv = useCallback(async () => {
+    if (!hasPermission('Reports.Export') || !activeFamilyDescriptor) return;
     setIsExportingCsv(true);
     setCsvFeedback(null);
     setCsvError(null);
@@ -512,7 +520,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
     } finally {
       setIsExportingCsv(false);
     }
-  }, [selectedFamily, filters]);
+  }, [selectedFamily, filters, activeFamilyDescriptor]);
 
   const hasActiveFilters = Boolean(
     filters.search ||
@@ -532,8 +540,8 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
   const filteredContractOptions = useMemo(() => {
     if (!catalog) return [];
     return filters.clientId
-      ? catalog.contracts.filter((c) => String(c.clientId) === filters.clientId)
-      : catalog.contracts;
+      ? (catalog.contracts ?? []).filter((c) => String(c.clientId) === filters.clientId)
+      : catalog.contracts ?? [];
   }, [catalog, filters.clientId]);
 
   const filteredServiceOptions = useMemo(() => {
@@ -708,17 +716,17 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
               <span>{isLoadingReport ? 'Actualizando…' : 'Actualizar datos'}</span>
             </button>
 
-            <button
+            {hasPermission('Reports.Export') && <button
               type="button"
               data-testid="btn-export-csv"
-              disabled={isExportingCsv || isLoadingReport}
+              disabled={isExportingCsv || isLoadingReport || !activeFamilyDescriptor}
               onClick={handleExportCsv}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-violet-600 to-sky-600 hover:from-violet-500 hover:to-sky-500 text-white shadow-sm transition-all disabled:opacity-50"
             >
               <span>
                 {isExportingCsv ? 'Generando CSV…' : 'Exportar CSV filtrado'}
               </span>
-            </button>
+            </button>}
           </div>
         </div>
 

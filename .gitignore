@@ -31,6 +31,12 @@ postgres_data/
 # Environment variables
 .env
 *.env.local
+*.pem
+*.key
+*.pfx
+*.p12
+*.dump
+*.sql.gz
 
 # IDE
 .idea/

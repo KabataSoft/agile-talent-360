@@ -20,11 +20,11 @@ public class SecurityController : ControllerBase
     {
         return Ok(new
         {
-            authenticationImplemented = false,
-            writeProtectionMode = "DemoWriteAccessKey",
-            writeProtectionConfigured = _validator.IsConfigured(),
+            authenticationImplemented = true,
+            writeProtectionMode = "IdentityCookieWithBackendPermissionsAndCsrf",
+            demoWriteProtectionConfigured = _validator.IsConfigured(),
             headerName = DemoWriteKeyValidator.HeaderName,
-            description = "Las operaciones de lectura están disponibles localmente; toda operación de escritura exige la clave local de demostración mientras se incorpora autenticación individual."
+            description = "Las operaciones privadas requieren una sesión individual vigente y permisos del servidor. Las escrituras requieren además protección CSRF."
         });
     }
 
@@ -32,6 +32,8 @@ public class SecurityController : ControllerBase
     [RequireDemoWriteAccess]
     public IActionResult VerifyWriteKey()
     {
+        if (_validator.Validate(HttpContext) != DemoWriteValidationOutcome.Authorized)
+            return Unauthorized(new { code = "INVALID_DEMO_KEY", message = "La clave de demostración no es válida." });
         return Ok(new
         {
             authorized = true,

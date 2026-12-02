@@ -1,7 +1,4 @@
-version: '3.8'
-
 services:
-  # Base de Datos Relacional PostgreSQL 16 con volumen persistente
   db:
     image: postgres:16-alpine
     container_name: agile_talent_db
@@ -9,9 +6,9 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-agile_talent_360_db}
       POSTGRES_USER: ${POSTGRES_USER:-agile_admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CambiarEstePasswordSeguro123!}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD fuera de Git}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -22,7 +19,6 @@ services:
     networks:
       - agile_network
 
-  # Backend ASP.NET Core Web API 8.0
   backend:
     build:
       context: ./backend
@@ -33,14 +29,16 @@ services:
       db:
         condition: service_healthy
     environment:
-      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:5000
-      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=${POSTGRES_DB:-agile_talent_360_db};Username=${POSTGRES_USER:-agile_admin};Password=${POSTGRES_PASSWORD:-CambiarEstePasswordSeguro123!}
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=${POSTGRES_DB:-agile_talent_360_db};Username=${POSTGRES_USER:-agile_admin};Password=${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD fuera de Git}
       METABASE_READONLY_USER: ${METABASE_READONLY_USER:-metabase_reader}
       METABASE_READONLY_PASSWORD: ${METABASE_READONLY_PASSWORD:-}
       DEMO_WRITE_ACCESS_KEY: ${DEMO_WRITE_ACCESS_KEY:-}
-    ports:
-      - "127.0.0.1:${API_PORT:-5001}:5000"
+      Auth__KnownProxies__0: 172.30.36.2
+      DataProtection__KeyPath: /var/agile-talent/keys
+    volumes:
+      - identity_keys:/var/agile-talent/keys
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
       interval: 15s
@@ -48,9 +46,10 @@ services:
       retries: 3
       start_period: 20s
     networks:
-      - agile_network
+      agile_network:
+      proxy_network:
+        ipv4_address: 172.30.36.3
 
-  # Frontend React 18 + TypeScript + Vite + Tailwind CSS (Servido mediante Nginx en producción)
   frontend:
     build:
       context: ./frontend
@@ -59,16 +58,31 @@ services:
     restart: unless-stopped
     depends_on:
       - backend
+    environment:
+      FRONTEND_HTTPS_PORT: ${FRONTEND_HTTPS_PORT:-3443}
+      NGINX_ENVSUBST_FILTER: FRONTEND_HTTPS_PORT
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:80"
+      - "127.0.0.1:${FRONTEND_HTTPS_PORT:-3443}:443"
+    volumes:
+      - ${AGILE_TLS_DIRECTORY:-${HOME}/.config/agile-talent360/tls}:/etc/nginx/tls:ro
     networks:
-      - agile_network
+      proxy_network:
+        ipv4_address: 172.30.36.2
 
 volumes:
   postgres_data:
     name: agile_talent_postgres_data
+  identity_keys:
+    name: agile_talent_identity_keys
 
 networks:
   agile_network:
     name: agile_talent_network
     driver: bridge
+  proxy_network:
+    name: agile_talent_secure_proxy
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.36.0/28

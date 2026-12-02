@@ -1,4 +1,5 @@
 using AgileTalent360.WebApi.Common;
+using System.Security.Claims;
 
 namespace AgileTalent360.WebApi.Services;
 
@@ -50,12 +51,12 @@ public sealed class HttpActorContextResolver : IActorContextResolver
         var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";
 
         if (httpContext.User?.Identity?.IsAuthenticated == true &&
-            !string.IsNullOrWhiteSpace(httpContext.User.Identity.Name))
+            long.TryParse(httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
         {
             return new ActorDescriptor(
                 "AuthenticatedUser",
-                httpContext.User.Identity.Name!,
-                ip,
+                $"user:{userId} ({httpContext.User.Identity.Name})",
+                "NotCollected",
                 true);
         }
 

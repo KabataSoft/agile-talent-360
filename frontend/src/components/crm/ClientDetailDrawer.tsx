@@ -263,6 +263,7 @@ export const ClientDetailDrawer: React.FC<ClientDetailDrawerProps> = ({
 
         {/* Cuerpo desplazable */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5 bg-[#F8FAFC]">
+          {!isWriteAuthorized && <p className="text-xs text-slate-600 bg-slate-100 rounded-xl p-3">Solo lectura · Sin permiso de escritura comercial.</p>}
           {feedback && (
             <div
               className={`p-3.5 rounded-xl border text-xs font-medium flex items-center justify-between ${
@@ -331,6 +332,7 @@ export const ClientDetailDrawer: React.FC<ClientDetailDrawerProps> = ({
                 <div className="flex items-center gap-2.5">
                   <button
                     type="button"
+                    disabled={!isWriteAuthorized}
                     onClick={() => {
                       if (!isWriteAuthorized) {
                         onRequireWriteAuth();
@@ -345,7 +347,7 @@ export const ClientDetailDrawer: React.FC<ClientDetailDrawerProps> = ({
 
                   <button
                     type="button"
-                    disabled={statusLoading}
+                    disabled={!isWriteAuthorized || statusLoading}
                     onClick={handleStatusToggle}
                     className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
                       client.isActive
@@ -375,6 +377,7 @@ export const ClientDetailDrawer: React.FC<ClientDetailDrawerProps> = ({
                 <button
                   type="button"
                   onClick={openNewContactForm}
+                  disabled={!isWriteAuthorized}
                   className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white text-xs font-semibold shadow-sm hover:opacity-95 transition-all"
                 >
                   + Agregar Contacto
@@ -482,7 +485,7 @@ export const ClientDetailDrawer: React.FC<ClientDetailDrawerProps> = ({
 
                     <button
                       type="submit"
-                      disabled={contactSaving}
+                      disabled={!isWriteAuthorized || contactSaving}
                       className="px-4 py-1.5 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white text-xs font-semibold disabled:opacity-60"
                     >
                       {contactSaving ? 'Guardando...' : editingContact ? 'Actualizar Contacto' : 'Guardar Contacto'}
@@ -527,6 +530,7 @@ export const ClientDetailDrawer: React.FC<ClientDetailDrawerProps> = ({
                       <button
                         type="button"
                         onClick={() => openEditContactForm(ct)}
+                        disabled={!isWriteAuthorized}
                         className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 shrink-0"
                       >
                         Editar

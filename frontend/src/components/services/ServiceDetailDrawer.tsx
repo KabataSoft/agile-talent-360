@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { hasPermission } from '../../services/auth';
 import {
   ServiceDetail,
   ServiceStatusCode,
@@ -206,6 +207,7 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenErpServiceEconomicDetail(service.id)}
+                    disabled={!hasPermission('Finance.Read')}
                     className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white text-xs font-semibold shadow-sm hover:opacity-95"
                   >
                     Ver expediente económico (ERP) ↗
@@ -229,6 +231,7 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
 
         {/* Cuerpo desplazable */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5 bg-[#F8FAFC]">
+          {!isWriteAuthorized && <p className="text-xs text-slate-600 bg-slate-100 rounded-xl p-3">Solo lectura · Sin permiso de escritura comercial.</p>}
           {feedback && (
             <div
               role="status"
@@ -263,6 +266,7 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
               {service.status !== 'Finalizado' && (
                 <button
                   type="button"
+                  disabled={!isWriteAuthorized}
                   onClick={() => {
                     if (!isWriteAuthorized) {
                       onRequireWriteAuth();
@@ -320,6 +324,7 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
                     </label>
                     <select
                       value={targetStatus}
+                      disabled={!isWriteAuthorized}
                       onChange={(e) => setTargetStatus(e.target.value as ServiceStatusCode)}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#6366F1]"
                     >
@@ -339,6 +344,7 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
                     <input
                       type="text"
                       value={transitionNotes}
+                      disabled={!isWriteAuthorized}
                       maxLength={220}
                       onChange={(e) => setTransitionNotes(e.target.value)}
                       placeholder={
@@ -354,7 +360,7 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
                 <div className="flex justify-end">
                   <button
                     type="submit"
-                    disabled={transitionSaving}
+                    disabled={!isWriteAuthorized || transitionSaving}
                     className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white text-xs font-semibold shadow-sm hover:opacity-95 disabled:opacity-60"
                   >
                     {transitionSaving ? 'Aplicando cambio...' : 'Actualizar Estado Operativo'}
@@ -501,6 +507,7 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onCreateVacancyForService(service.id)}
+                  disabled={!hasPermission('Recruitment.Write')}
                   className="px-3 py-1 rounded-xl text-[11px] font-semibold bg-[#EEF2FF] text-[#4F46E5] border border-indigo-200 hover:bg-indigo-100 transition-colors"
                 >
                   + Abrir vacante para este servicio
@@ -543,6 +550,7 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenVacancy(vac.id)}
+                          disabled={!hasPermission('Recruitment.Read')}
                           className="text-[11px] font-semibold text-[#4F46E5] hover:underline"
                         >
                           Ver →

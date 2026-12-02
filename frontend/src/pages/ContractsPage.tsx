@@ -86,7 +86,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({
 
   // Sesión compartida de protección de escritura demo
   const [isWriteAuthorized, setIsWriteAuthorized] = useState<boolean>(() =>
-    hasActiveDemoWriteSession()
+    hasActiveDemoWriteSession('Commercial.Write')
   );
   const [operatorRef, setOperatorRef] = useState<string>(() => getActiveOperatorReference());
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -105,7 +105,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({
   }, [searchInput]);
 
   const syncAuthSession = useCallback(() => {
-    setIsWriteAuthorized(hasActiveDemoWriteSession());
+    setIsWriteAuthorized(hasActiveDemoWriteSession('Commercial.Write'));
     setOperatorRef(getActiveOperatorReference());
   }, []);
 
@@ -163,7 +163,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({
 
   const requireWriteAuthThen = useCallback(
     (action: () => void) => {
-      if (hasActiveDemoWriteSession()) {
+      if (hasActiveDemoWriteSession('Commercial.Write')) {
         syncAuthSession();
         action();
       } else {
@@ -190,7 +190,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({
       onConsumePreselection?.();
       fetchContractDetail(ctrId)
         .then((det) => setSelectedDetail(det))
-        .catch(() => {});
+        .catch(err => setBanner({ type: 'error', message: err?.message || 'No fue posible abrir el contrato.' }));
     }
   }, [
     preselectedOpportunityIdForCreate,
@@ -419,7 +419,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({
                   Edición habilitada{operatorRef ? ` (${operatorRef})` : ''}
                 </span>
                 <button
-                  type="button"
+                  type="button" disabled
                   onClick={() => {
                     clearDemoWriteSession();
                     syncAuthSession();
@@ -430,12 +430,12 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({
                   }}
                   className="ml-1 text-[11px] underline text-emerald-700 hover:text-emerald-900 font-medium"
                 >
-                  Bloquear
+                  Sesión individual
                 </button>
               </div>
             ) : (
               <button
-                type="button"
+                type="button" disabled
                 onClick={() => {
                   setPendingPostAuthAction(null);
                   setShowAuthModal(true);
@@ -445,13 +445,14 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({
                 <svg className="w-3.5 h-3.5 text-[#6366F1]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                 </svg>
-                <span>Modo Solo Lectura · Habilitar Edición</span>
+                <span>Solo lectura · Sin permiso de escritura</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={handleOpenCreateModal}
+              disabled={!isWriteAuthorized}
               className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white text-xs font-semibold shadow-sm hover:opacity-95 transition-all flex items-center gap-1.5"
             >
               <span className="text-sm leading-none">+</span>
@@ -741,6 +742,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({
                             <button
                               type="button"
                               onClick={() => handleOpenAcceptFromRow(ctr.id)}
+                              disabled={!isWriteAuthorized}
                               className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] transition-colors"
                             >
                               Aceptar
@@ -761,6 +763,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({
                             <button
                               type="button"
                               onClick={() => onActivateServiceFromContract(ctr.id)}
+                              disabled={!isWriteAuthorized}
                               className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white font-semibold text-[11px] shadow-xs hover:opacity-95 transition-all"
                             >
                               Activar Servicio

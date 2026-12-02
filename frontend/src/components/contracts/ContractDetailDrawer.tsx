@@ -121,8 +121,9 @@ export const ContractDetailDrawer: React.FC<ContractDetailDrawerProps> = ({
 
         {/* Cuerpo desplazable */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5 bg-[#F8FAFC]">
+          {!isWriteAuthorized && <p className="text-xs text-slate-600 bg-slate-100 rounded-xl p-3">Solo lectura · Sin permiso de escritura comercial.</p>}
           {/* Acciones de formalización si aún no está aceptado */}
-          {canModifyOrAccept && (
+          {canModifyOrAccept && isWriteAuthorized && (
             <div className="bg-white rounded-2xl p-5 border border-indigo-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h4 className="text-xs font-bold text-slate-900">
@@ -284,6 +285,7 @@ export const ContractDetailDrawer: React.FC<ContractDetailDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => onActivateServiceFromContract(contract.id)}
+                      disabled={!isWriteAuthorized}
                       className="self-start px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white text-[11px] font-semibold shadow-xs hover:opacity-95 transition-all"
                     >
                       Activar Servicio Contratado →

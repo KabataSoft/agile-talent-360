@@ -19,11 +19,11 @@ export interface AuditLogEntry {
   entityId?: string | null;
   action: string;
   actorType: string;
-  performedBy: string;
+  performedBy: string | null;
   result: string;
   timestampUtc: string;
   timestampCostaRica: string;
-  ipAddress: string;
+  ipAddress: string | null;
   details?: string | null;
   isSyntheticData: boolean;
   isVerifiedIndividualActor: boolean;

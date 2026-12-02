@@ -6,7 +6,80 @@ La plataforma integra de manera modular los procesos de **CRM Comercial**, **Rec
 
 ---
 
-## 🏗️ Estado del Proyecto: Fase 1 — Base del Sistema
+## Seguridad funcional — Bloque 6C
+
+El acceso actual utiliza ASP.NET Core Identity. No hay cuentas ni contraseñas
+predeterminadas, registro público ni servicios externos de identidad.
+
+- Cookies individuales HttpOnly/Secure/SameSite=Strict, vencimiento absoluto de
+  30 minutos, bloqueo por intentos reiterados y protección CSRF.
+- Permisos del servidor en todos los endpoints privados; navegación y controles
+  de escritura alineados. El cierre de sesión invalida todas las sesiones de la
+  cuenta, incluidas copias de cookies. Cambiar rol o actividad invalida sesiones.
+- Auditoría de autenticación, cuentas, roles y exportaciones sin copiar
+  credenciales ni CSV. Los actores históricos demo siguen como no verificados.
+- `metabase_reader` conserva lectura de negocio, sin escritura ni acceso a las
+  siete tablas Identity. PostgreSQL y Metabase no se publican fuera de loopback.
+- Las migraciones no se aplican al arrancar: requieren respaldo y autorización.
+  Este bloque usa exclusivamente la migración `Block6CIdentity` autorizada.
+
+| Rol | Acceso |
+| :--- | :--- |
+| Administrador | Módulos, usuarios/roles y auditoría; sin cambios de su propio rol/actividad. |
+| Gerencia | Dashboard, CRM/servicios y reportes; ERP de solo lectura, sin PII de candidatos. |
+| Comercial | CRM, oportunidades, contratos, servicios y reportes comerciales; sin ERP ni candidatos. |
+| Reclutamiento | Talento y reportes operativos; sin ERP ni contratos económicos. |
+| Auditor | Trazabilidad de solo lectura con detalles sensibles, IP y etiquetas personales reservados. |
+
+La matriz exhaustiva está en
+`backend/src/AgileTalent360.WebApi/Security/PermissionCatalog.cs`;
+el contrato de integración está en `backend/security-contract.txt`.
+
+### HTTPS y primer administrador
+
+Conservar el `.env` local existente; no reemplazar sus claves al actualizar una
+base con datos. `.env.example` no contiene contraseñas. Antes del primer arranque,
+configurar TLS fuera de Git (macOS puede solicitar confirmación en el llavero):
+
+```bash
+umask 077
+mkdir -p "$HOME/.config/agile-talent360/tls"
+dotnet dev-certs https --export-path "$HOME/.config/agile-talent360/tls/localhost.pem" --format PEM --no-password
+dotnet dev-certs https --trust
+chmod 700 "$HOME/.config/agile-talent360/tls"
+chmod 600 "$HOME/.config/agile-talent360/tls/"localhost.{pem,key}
+docker compose build backend frontend
+docker compose up -d
+```
+
+Abrir **https://localhost:3443**. HTTP en 3000 redirige a HTTPS. Es un certificado
+de desarrollo local, no uno público de producción. Son configurables
+`FRONTEND_HTTPS_PORT` y `AGILE_TLS_DIRECTORY`. Las claves de cookies persisten en
+el volumen privado `agile_talent_identity_keys`; no eliminarlo.
+
+Solo si no existe ninguna cuenta, el operador aprovisiona al primer administrador:
+
+```bash
+docker compose exec backend dotnet AgileTalent360.WebApi.dll --bootstrap-admin
+```
+
+Solicita usuario, correo, nombre y contraseña sin eco (mínimo 14 caracteres, con
+mayúscula, minúscula, número y símbolo). No pasar contraseñas como argumentos.
+Rechaza una segunda inicialización y no abre HTTP ni envía correos. Administrar
+las demás cuentas desde **Usuarios**. No usar credenciales reales en demos.
+
+### Pruebas
+
+Ejecutar `dotnet build`, `dotnet test` y `npm run build`. Las pruebas HTTP requieren
+`TEST_POSTGRES_CONNECTION` contra PostgreSQL aislado: host `127.0.0.1`, puerto
+distinto de 5432, usuario `identity_preflight_owner` y base marcadora
+`agile_talent_360_block1_test`. Crean sus propias bases temporales; nunca apuntar
+esa conexión a la base principal ni imprimir sus credenciales. Las pruebas
+mutables de autenticación y roles no se ejecutan contra los datos BTI29.
+
+---
+
+## 🏗️ Referencia de arquitectura: Fase 1 — Base del Sistema
 
 Esta versión corresponde a la **Fase 1**, enfocada en establecer los cimientos de arquitectura, el diseño visual corporativo, la contenedorización y la comprobación de salud de los servicios.
 
@@ -90,9 +163,10 @@ Esta opción levanta PostgreSQL, la API ASP.NET Core y el Frontend Nginx de form
    cp .env.example .env
    ```
 
-2. **Iniciar todos los servicios:**
+2. **Preparar TLS según Bloque 6C e iniciar los servicios** (con esquema autorizado):
    ```bash
-   docker compose up --build -d
+   docker compose build backend frontend
+   docker compose up -d
    ```
 
 3. **Verificar el estado de los contenedores:**
@@ -101,9 +175,9 @@ Esta opción levanta PostgreSQL, la API ASP.NET Core y el Frontend Nginx de form
    ```
 
 4. **Acceder a las aplicaciones:**
-   - **Frontend (Web):** [http://localhost:3000](http://localhost:3000)
-   - **Backend API (Swagger):** [http://localhost:5000/swagger](http://localhost:5000/swagger)
-   - **Health Check Endpoint:** [http://localhost:5000/api/health](http://localhost:5000/api/health)
+   - **Frontend (Web):** [https://localhost:3443](https://localhost:3443)
+   - **Backend API:** mismo origen HTTPS bajo `/api`, sin puerto HTTP público.
+   - **Health Check:** [https://localhost:3443/api/health](https://localhost:3443/api/health)
    - **PostgreSQL:** `localhost:5432` (Base de datos: `agile_talent_360_db`)
 
 5. **Detener el sistema:**
@@ -111,15 +185,16 @@ Esta opción levanta PostgreSQL, la API ASP.NET Core y el Frontend Nginx de form
    # Detener contenedores manteniendo los datos intactos
    docker compose down
 
-   # Para reiniciar desde cero eliminando el volumen de datos:
-   # docker compose down -v
    ```
 
 ---
 
-### Opción B: Ejecución Local para Desarrollo
+### Opción B: Ejecución Local para Desarrollo (configuración explícita)
 
-Si tienes las herramientas instaladas localmente en tu estación de trabajo (macOS / Linux / Windows):
+El despliegue HTTPS anterior es la opción verificada. Fuera de Docker, proporcionar
+`ConnectionStrings__DefaultConnection` mediante entorno local y configurar HTTPS
+de ASP.NET Core y Vite en el mismo origen. Las órdenes siguientes solo describen
+los procesos históricos; no hay cadenas de conexión predeterminadas en código:
 
 #### 1. Levantar únicamente la Base de Datos PostgreSQL:
 ```bash
@@ -132,7 +207,8 @@ cd backend/src/AgileTalent360.WebApi
 dotnet restore
 dotnet run
 ```
-*La API iniciará en `http://localhost:5000` y Swagger estará disponible en `http://localhost:5000/swagger`.*
+*Configurar un listener HTTPS antes de utilizar autenticación. Swagger no se publica
+en el despliegue Production.*
 
 #### 3. Ejecutar el Frontend (React + Vite):
 ```bash
@@ -140,7 +216,8 @@ cd frontend
 npm install
 npm run dev
 ```
-*El frontend estará disponible en `http://localhost:3000` y redirigirá las peticiones `/api` al backend.*
+*Vite requiere configuración HTTPS local para sesiones; no desactivar Secure ni
+CSRF para hacerlo funcionar por HTTP.*
 
 ---
 
@@ -150,35 +227,18 @@ El endpoint `/api/health` realiza una prueba de conexión activa contra PostgreS
 
 **Petición:**
 ```bash
-curl -i http://localhost:5000/api/health
+curl -i https://localhost:3443/api/health
 ```
 
 **Respuesta esperada (HTTP 200 OK):**
 ```json
 {
-  "status": "Healthy",
-  "service": "Agile Talent 360 Core API",
-  "client": "Agile Talent Partner S.A.",
-  "country": "Costa Rica",
-  "environment": "Development",
-  "timestamp": "2026-11-26T16:15:00Z",
-  "database": {
-    "connected": true,
-    "provider": "PostgreSQL (Npgsql / EF Core)",
-    "latencyMs": "4 ms",
-    "errorMessage": null
-  },
-  "modules": {
-    "Core / Health": "Activo (Fase 1)",
-    "Auditoría Base": "Activo (Fase 1)",
-    "CRM (Clientes y Oportunidades)": "Planificado (Fase 2)",
-    "Reclutamiento y Selección": "Planificado (Fase 2)",
-    "BPM (Flujos de Trabajo)": "Planificado (Fase 3)",
-    "ERP Ligero (Finanzas)": "Planificado (Fase 3)",
-    "Dashboard Ejecutivo": "Activo (Fase 1 - Métricas Base)"
-  }
+  "status": "Healthy"
 }
 ```
+
+El chequeo anónimo es mínimo: no expone configuración, latencia ni errores
+internos de PostgreSQL. Devuelve HTTP 503 si la base no está disponible.
 
 ---
 
@@ -204,7 +264,11 @@ curl -i http://localhost:5000/api/health
 
 El sistema aprovisiona automáticamente al iniciar un rol de PostgreSQL restringido a **solo lectura** (configurado mediante `METABASE_READONLY_USER` y `METABASE_READONLY_PASSWORD` en `.env`, nunca versionado en Git):
 
-- **Permisos:** Únicamente `CONNECT`, `USAGE` en `public`, `SELECT` sobre tablas actuales y futuras, y `default_transaction_read_only = on` (cualquier `INSERT`, `UPDATE`, `DELETE` o `DROP` es rechazado por el motor PostgreSQL).
+- **Permisos:** `CONNECT`, `USAGE` en `public` y `SELECT` sobre tablas de negocio
+  existentes, sin permisos de escritura y con `default_transaction_read_only = on`.
+  No se concede lectura automática a tablas futuras. Las siete tablas `AspNet`
+  de Identity se excluyen y se verifican sus privilegios efectivos en cada arranque,
+  incluso si no está configurada una nueva contraseña del lector.
 - **Parámetros para conectar Metabase:**
   - **Tipo de base de datos:** PostgreSQL
   - **Host:**

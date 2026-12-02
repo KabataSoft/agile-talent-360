@@ -202,7 +202,7 @@ public sealed class ManagementReportService : IManagementReportService
         {
             GeneratedAtNaturalCr = CostaRicaTimeHelper.FormatCostaRicaNaturalSpanish(nowUtc),
             AuthenticationLimitationNotice =
-                "Acceso restringido al entorno local de demostración universitaria: la autenticación individual y autorización por roles (RBAC) están programadas para el Bloque 6C.",
+                "Acceso restringido mediante autenticación individual y permisos por familia de reporte.",
             PrivacyAndPiiNotice =
                 "Minimización activa de datos personales: los reportes gerenciales y exportaciones CSV omiten correo personal, teléfono, pretensión salarial y nombre completo de candidatos, empleando código e iniciales.",
             MetabaseComplementaryNotice =

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ModuleId, NavItem } from '../../types/navigation';
+import { canAccessModule, logout, useSession } from '../../services/auth';
 
 interface SidebarProps {
   currentModule: ModuleId;
@@ -87,6 +88,7 @@ export const navItems: NavItem[] = [
     phase: 'Fase 1',
     isImplementedInPhase1: true,
   },
+  { id: 'usuarios', label: 'Usuarios', icon: 'clients', phase: '', isImplementedInPhase1: true },
 ];
 
 const renderIcon = (icon: string, isActive: boolean) => {
@@ -170,6 +172,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
 }) => {
   // Estado para controlar qué submenús están abiertos/cerrados
+  const session = useSession();
+  const [logoutError, setLogoutError] = useState('');
+  const [loggingOut, setLoggingOut] = useState(false);
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({
     talento: false,
     erp: false,
@@ -343,7 +348,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           {/* Menú de Navegación Principal */}
           <nav className="px-3 space-y-1 pb-4">
-            {navItems.map((item) => {
+            {navItems.filter(item => canAccessModule(item.id)).map((item) => {
               const isDirectlyActive = currentModule === item.id;
               const isChildActive = Boolean(item.subItems?.some((sub) => sub.id === currentModule));
               const isParentActive = isDirectlyActive || isChildActive;
@@ -397,7 +402,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }`}
                     >
                       <div className="overflow-hidden ml-3.5 pl-2.5 border-l border-[#1E2849]/80 space-y-1">
-                        {item.subItems.map((sub) => {
+                        {item.subItems.filter(sub => canAccessModule(sub.id)).map((sub) => {
                           const isSubActive = currentModule === sub.id;
                           return (
                             <button
@@ -436,20 +441,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* =========================================================================
-            SECCIÓN INFERIOR: USUARIO ADMINISTRADOR (CON FONDO TRANSLÚCIDO PARA ONDAS)
+            SECCIÓN INFERIOR: SESIÓN INDIVIDUAL (CON FONDO TRANSLÚCIDO PARA ONDAS)
             ========================================================================= */}
         <div className="relative z-10 p-3 mb-2 border-t border-[#161834]/60">
           <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#090A1A]/85 backdrop-blur-md border border-[#1E2849]/50 hover:bg-white/5 transition-colors cursor-pointer select-none">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#7C3AED] to-[#4F46E5] text-white font-bold text-xs flex items-center justify-center shadow-sm">
-                SA
+                {session?.fullName?.slice(0, 1) || session?.userName?.slice(0, 1)}
               </div>
               <div className="text-left">
                 <p className="text-xs font-semibold text-white leading-tight">
-                  Sesión local
+                  {session?.fullName || session?.userName}
                 </p>
                 <p className="text-[10px] text-slate-400 leading-tight">
-                  Sin autenticación individual
+                  {session?.userName} · {session?.roles.join(', ')}
                 </p>
               </div>
             </div>
@@ -457,6 +462,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
             </svg>
           </div>
+          <button disabled={loggingOut} className="text-xs text-white underline p-3 disabled:opacity-50" onClick={async () => {
+            setLoggingOut(true); setLogoutError('');
+            try { await logout(); }
+            catch (err) { setLogoutError(err instanceof Error ? err.message : 'No fue posible cerrar sesión.'); }
+            finally { setLoggingOut(false); }
+          }}>{loggingOut ? 'Cerrando sesión…' : 'Cerrar sesión'}</button>
+          {logoutError && <p role="alert" className="text-xs text-rose-300 px-3">{logoutError}</p>}
         </div>
       </aside>
     </>

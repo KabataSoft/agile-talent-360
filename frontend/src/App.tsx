@@ -17,8 +17,23 @@ import { ModuleId } from './types/navigation';
 import { DashboardEntityTargetType } from './types/dashboard';
 import { HealthCheckData } from './types/health';
 import { fetchHealthCheck } from './services/api';
+import { canAccessModule, landingModule, restoreSession, useSession } from './services/auth';
+import { LoginScreen } from './components/common/LoginScreen';
+import { UsersPage } from './pages/UsersPage';
 
 export const App: React.FC = () => {
+  const session = useSession();
+  const [sessionLoading, setSessionLoading] = useState(true);
+  const [sessionError, setSessionError] = useState('');
+  useEffect(() => {
+    let active = true;
+    restoreSession().then(() => {
+      if (active) setCurrentModule(landingModule());
+    }).catch(error => {
+      if (active && error?.status !== 401) setSessionError('No fue posible verificar la sesión. Intente iniciar sesión nuevamente.');
+    }).finally(() => { if (active) setSessionLoading(false); });
+    return () => { active = false; };
+  }, []);
   const [currentModule, setCurrentModule] = useState<ModuleId>('inicio');
   const [preselectedClientToOpen, setPreselectedClientToOpen] = useState<number | null>(null);
   const [preselectedOpportunityToOpen, setPreselectedOpportunityToOpen] = useState<number | null>(
@@ -206,7 +221,12 @@ export const App: React.FC = () => {
   );
 
   const renderModuleContent = () => {
+    if (!canAccessModule(currentModule)) {
+      return <div role="alert" className="p-6 bg-white rounded-2xl border border-slate-200 text-rose-700">Acceso denegado. No tiene permiso para este módulo.</div>;
+    }
     switch (currentModule) {
+      case 'usuarios':
+        return <UsersPage />;
       case 'inicio':
         return (
           <DashboardPage
@@ -367,7 +387,7 @@ export const App: React.FC = () => {
           />
         );
       case 'auditoria':
-        return <AuditPage />;
+        return <AuditPage onNavigateToEntity={handleDashboardEntityNavigation} />;
       default:
         return (
           <DashboardPage
@@ -377,6 +397,12 @@ export const App: React.FC = () => {
         );
     }
   };
+
+  if (sessionLoading) return <div role="status" className="min-h-screen bg-[#090A1A] text-white flex items-center justify-center">Verificando sesión…</div>;
+  if (!session) return <LoginScreen message={sessionError} onLogin={() => {
+    setSessionError('');
+    setCurrentModule(landingModule());
+  }} />;
 
   return (
     <MainLayout

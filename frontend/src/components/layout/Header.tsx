@@ -18,7 +18,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [showHealthModal, setShowHealthModal] = useState(false);
 
   const isHealthy = health?.status === 'Healthy';
-  const isDbConnected = health?.database.connected === true;
+  const isDbConnected = health?.status === 'Healthy';
 
   return (
     <>

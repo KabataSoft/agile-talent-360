@@ -398,6 +398,7 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
 
         {/* Contenido desplazable */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5 bg-[#F8FAFC]">
+          {!isWriteAuthorized && <p className="text-xs text-slate-600 bg-slate-100 rounded-xl p-3">Solo lectura · Sin permiso de escritura comercial.</p>}
           {feedback && (
             <div
               role="status"
@@ -509,6 +510,7 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
                       <button
                         type="button"
                         onClick={() => onCreateContractFromOpportunity(opportunity.id)}
+                        disabled={!isWriteAuthorized}
                         className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white font-semibold text-xs shadow-sm hover:opacity-95 whitespace-nowrap transition-all"
                       >
                         Generar Contrato Comercial →
@@ -556,6 +558,7 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
                       <button
                         type="button"
                         onClick={() => onActivateServiceFromContract(contractSummary.id)}
+                        disabled={!isWriteAuthorized}
                         className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white font-semibold text-xs shadow-sm hover:opacity-95 whitespace-nowrap transition-all"
                       >
                         Activar Servicio Contratado →
@@ -621,6 +624,7 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
+                        disabled={!isWriteAuthorized}
                         onClick={() => {
                           if (!isWriteAuthorized) {
                             onRequireWriteAuth();
@@ -635,6 +639,7 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
 
                       <button
                         type="button"
+                        disabled={!isWriteAuthorized}
                         onClick={() => {
                           if (!isWriteAuthorized) {
                             onRequireWriteAuth();
@@ -653,6 +658,7 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
                     <div className="sm:col-span-5">
                       <select
                         value={targetStage}
+                        disabled={!isWriteAuthorized}
                         onChange={(e) => setTargetStage(e.target.value as OpportunityStageCode)}
                         aria-label="Etapa comercial destino"
                         className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#6366F1]"
@@ -669,6 +675,7 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
                         type="text"
                         maxLength={300}
                         value={stageNotes}
+                        disabled={!isWriteAuthorized}
                         onChange={(e) => setStageNotes(e.target.value)}
                         placeholder="Nota del avance de etapa (opcional)"
                         className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#6366F1]"
@@ -677,7 +684,7 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
                     <div className="sm:col-span-2">
                       <button
                         type="submit"
-                        disabled={stageSaving}
+                        disabled={!isWriteAuthorized || stageSaving}
                         className="w-full px-3 py-2 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white text-xs font-semibold disabled:opacity-60 transition-colors"
                       >
                         {stageSaving ? '...' : 'Aplicar'}
@@ -712,7 +719,7 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
                         </button>
                         <button
                           type="submit"
-                          disabled={lostSaving}
+                          disabled={!isWriteAuthorized || lostSaving}
                           className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-60"
                         >
                           {lostSaving ? 'Cerrando...' : 'Confirmar Cierre Perdida'}
@@ -750,6 +757,7 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
                 <button
                   type="button"
                   onClick={openNewActivityForm}
+                  disabled={!isWriteAuthorized}
                   className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white text-xs font-semibold shadow-sm hover:opacity-95 transition-all"
                 >
                   + Programar Actividad
@@ -867,7 +875,7 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
 
                     <button
                       type="submit"
-                      disabled={activitySaving}
+                      disabled={!isWriteAuthorized || activitySaving}
                       className="px-4 py-1.5 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white text-xs font-semibold disabled:opacity-60"
                     >
                       {activitySaving
@@ -939,6 +947,7 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
                           <button
                             type="button"
                             onClick={() => openEditActivityForm(act, true)}
+                            disabled={!isWriteAuthorized}
                             className="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-[11px] font-semibold"
                           >
                             Completar
@@ -947,6 +956,7 @@ export const OpportunityDetailDrawer: React.FC<OpportunityDetailDrawerProps> = (
                         <button
                           type="button"
                           onClick={() => openEditActivityForm(act, false)}
+                          disabled={!isWriteAuthorized}
                           className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-[11px] font-semibold"
                         >
                           Editar

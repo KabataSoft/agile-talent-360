@@ -144,7 +144,7 @@ export interface ReportsCatalogResponse {
   maxCsvExportRows: number;
   families: ReportFamilyDescriptor[];
   clients: ReportClientOption[];
-  contracts: ReportContractOption[];
+  contracts?: ReportContractOption[];
   services: ReportServiceOption[];
   vacancies: ReportVacancyOption[];
   responsibles: string[];

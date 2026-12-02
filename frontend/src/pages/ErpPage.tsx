@@ -205,14 +205,14 @@ export const ErpPage: React.FC<ErpPageProps> = ({
 
   // Protección de escritura existente
   const [isWriteAuthorized, setIsWriteAuthorized] = useState<boolean>(
-    hasActiveDemoWriteSession()
+    hasActiveDemoWriteSession('Finance.Write')
   );
   const [operatorRef, setOperatorRef] = useState<string | null>(getActiveOperatorReference());
   const [showWriteAuthModal, setShowWriteAuthModal] = useState(false);
   const [pendingWriteCallback, setPendingWriteCallback] = useState<(() => void) | null>(null);
 
   const ensureWriteAccess = (action: () => void) => {
-    if (hasActiveDemoWriteSession()) {
+    if (hasActiveDemoWriteSession('Finance.Write')) {
       setIsWriteAuthorized(true);
       setOperatorRef(getActiveOperatorReference());
       action();
@@ -420,7 +420,7 @@ export const ErpPage: React.FC<ErpPageProps> = ({
                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
                 <span className="font-semibold">Escritura activa ({operatorRef ?? 'Demo'})</span>
                 <button
-                  type="button"
+                  type="button" disabled
                   onClick={() => {
                     clearDemoWriteSession();
                     setIsWriteAuthorized(false);
@@ -428,21 +428,22 @@ export const ErpPage: React.FC<ErpPageProps> = ({
                   }}
                   className="text-[11px] underline text-emerald-900 hover:text-emerald-700 ml-1"
                 >
-                  Bloquear
+                  Sesión individual
                 </button>
               </div>
             ) : (
               <button
-                type="button"
+                type="button" disabled
                 onClick={() => setShowWriteAuthModal(true)}
                 className="px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 hover:bg-slate-100"
               >
-                Habilitar escritura demo
+                Solo lectura · Sin permiso de escritura
               </button>
             )}
 
             <button
               type="button"
+              disabled={!isWriteAuthorized}
               onClick={() =>
                 ensureWriteAccess(() =>
                   setRevenueModalState({
@@ -459,6 +460,7 @@ export const ErpPage: React.FC<ErpPageProps> = ({
 
             <button
               type="button"
+              disabled={!isWriteAuthorized}
               onClick={() =>
                 ensureWriteAccess(() =>
                   setCostModalState({
@@ -987,6 +989,7 @@ export const ErpPage: React.FC<ErpPageProps> = ({
                               <>
                                 <button
                                   type="button"
+                                  disabled={!isWriteAuthorized}
                                   onClick={() =>
                                     ensureWriteAccess(() =>
                                       setRevenueModalState({
@@ -1003,6 +1006,7 @@ export const ErpPage: React.FC<ErpPageProps> = ({
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={!isWriteAuthorized}
                                   onClick={() =>
                                     ensureWriteAccess(() =>
                                       setCostModalState({
@@ -1047,6 +1051,7 @@ export const ErpPage: React.FC<ErpPageProps> = ({
             </div>
             <button
               type="button"
+              disabled={!isWriteAuthorized}
               onClick={() =>
                 ensureWriteAccess(() =>
                   setRevenueModalState({
@@ -1139,6 +1144,7 @@ export const ErpPage: React.FC<ErpPageProps> = ({
                           <div className="inline-flex flex-wrap justify-end gap-1.5">
                             <button
                               type="button"
+                              disabled={!isWriteAuthorized}
                               onClick={() =>
                                 ensureWriteAccess(() =>
                                   setRevenueModalState({
@@ -1154,6 +1160,7 @@ export const ErpPage: React.FC<ErpPageProps> = ({
                             </button>
                             <button
                               type="button"
+                              disabled={!isWriteAuthorized}
                               onClick={() =>
                                 ensureWriteAccess(() =>
                                   setRevenueModalState({
@@ -1195,6 +1202,7 @@ export const ErpPage: React.FC<ErpPageProps> = ({
             </div>
             <button
               type="button"
+              disabled={!isWriteAuthorized}
               onClick={() =>
                 ensureWriteAccess(() =>
                   setCostModalState({
@@ -1283,6 +1291,7 @@ export const ErpPage: React.FC<ErpPageProps> = ({
                         {cost.entryType === 'Registro' && (
                           <button
                             type="button"
+                            disabled={!isWriteAuthorized}
                             onClick={() =>
                               ensureWriteAccess(() =>
                                 setCostModalState({
@@ -1730,4 +1739,3 @@ export const ErpPage: React.FC<ErpPageProps> = ({
     </div>
   );
 };
-

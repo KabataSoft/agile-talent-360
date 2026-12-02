@@ -1,3 +1,4 @@
+import { apiFetch as fetch, clearLegacyCredentials, getSession, hasPermission, HttpError, resetSession } from './auth';
 import {
   ClientContact,
   ClientDetail,
@@ -10,67 +11,35 @@ import {
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
-const SESSION_WRITE_KEY_STORAGE = 'agile_talent_demo_write_key';
-const SESSION_OPERATOR_STORAGE = 'agile_talent_operator_ref';
-
-export class ApiRequestError extends Error {
+export class ApiRequestError extends HttpError {
   public readonly status: number;
   public readonly code: string;
 
   constructor(message: string, status: number, code = 'API_ERROR') {
-    super(message);
+    super(message, status, code);
     this.name = 'ApiRequestError';
     this.status = status;
     this.code = code;
   }
 }
 
-export function hasActiveDemoWriteSession(): boolean {
-  try {
-    return Boolean(sessionStorage.getItem(SESSION_WRITE_KEY_STORAGE));
-  } catch {
-    return false;
-  }
+export function hasActiveDemoWriteSession(permission?: string): boolean {
+  return permission ? hasPermission(permission) : false;
 }
 
 export function getActiveOperatorReference(): string {
-  try {
-    return sessionStorage.getItem(SESSION_OPERATOR_STORAGE) || '';
-  } catch {
-    return '';
-  }
+  return getSession()?.fullName || getSession()?.userName || '';
 }
 
 export function clearDemoWriteSession(): void {
-  try {
-    sessionStorage.removeItem(SESSION_WRITE_KEY_STORAGE);
-    sessionStorage.removeItem(SESSION_OPERATOR_STORAGE);
-  } catch {
-    // ignore storage errors
-  }
+  clearLegacyCredentials();
 }
 
 export function buildWriteHeaders(): Record<string, string> {
-  const headers: Record<string, string> = {
+  return {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
   };
-
-  try {
-    const key = sessionStorage.getItem(SESSION_WRITE_KEY_STORAGE);
-    const operatorRef = sessionStorage.getItem(SESSION_OPERATOR_STORAGE);
-
-    if (key) {
-      headers['X-Demo-Write-Key'] = key;
-    }
-    if (operatorRef) {
-      headers['X-Operator-Reference'] = encodeURIComponent(operatorRef);
-    }
-  } catch {
-    // ignore storage errors
-  }
-
-  return headers;
 }
 
 export async function parseResponseOrThrow<T>(response: Response): Promise<T> {
@@ -83,11 +52,12 @@ export async function parseResponseOrThrow<T>(response: Response): Promise<T> {
     }
 
     if (response.status === 401) {
-      clearDemoWriteSession();
+      resetSession();
     }
 
     throw new ApiRequestError(
-      errorBody?.message || `Error en la solicitud (${response.status}).`,
+      response.status === 403 ? 'Acceso denegado. No tiene permiso para esta operación.'
+        : errorBody?.message || `Error en la solicitud (${response.status}).`,
       response.status,
       errorBody?.code || 'HTTP_ERROR'
     );
@@ -97,36 +67,11 @@ export async function parseResponseOrThrow<T>(response: Response): Promise<T> {
 }
 
 export async function verifyAndSaveDemoWriteKey(
-  writeKey: string,
-  operatorReference?: string
+  _writeKey: string,
+  _operatorReference?: string
 ): Promise<void> {
-  const trimmedKey = writeKey.trim();
-  if (!trimmedKey) {
-    throw new ApiRequestError('Debe ingresar la clave de autorización de escritura.', 400, 'EMPTY_KEY');
-  }
-
-  const headers: Record<string, string> = {
-    'Accept': 'application/json',
-    'X-Demo-Write-Key': trimmedKey,
-  };
-
-  if (operatorReference?.trim()) {
-    headers['X-Operator-Reference'] = encodeURIComponent(operatorReference.trim());
-  }
-
-  const response = await fetch(`${API_BASE_URL}/security/verify-write-key`, {
-    method: 'POST',
-    headers,
-  });
-
-  await parseResponseOrThrow<{ authorized: boolean }>(response);
-
-  sessionStorage.setItem(SESSION_WRITE_KEY_STORAGE, trimmedKey);
-  if (operatorReference?.trim()) {
-    sessionStorage.setItem(SESSION_OPERATOR_STORAGE, operatorReference.trim());
-  } else {
-    sessionStorage.removeItem(SESSION_OPERATOR_STORAGE);
-  }
+  clearLegacyCredentials();
+  throw new ApiRequestError('La clave demo ya no está disponible. Utilice su sesión individual y sus permisos.', 403);
 }
 
 export async function fetchClients(filters: {

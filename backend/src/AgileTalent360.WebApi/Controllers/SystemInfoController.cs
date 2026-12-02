@@ -38,12 +38,12 @@ public class SystemInfoController : ControllerBase
             Country = _config["SystemInfo:Country"] ?? "Costa Rica",
             Version = _config["SystemInfo:Version"] ?? "1.1.0-fase2-bloque1",
             Environment = _config["SystemInfo:Environment"] ?? "Development",
-            Phase = "Bloque 6B: Reportes Gerenciales Integrados (sobre base Bloque 6A: Dashboard de Inicio)",
+            Phase = "Bloque 6C: Autenticación individual, permisos del servidor y auditoría transversal (sobre Bloque 6B: Reportes y Bloque 6A: Dashboard de Inicio)",
             DefaultCurrency = CurrencyCodes.Default,
             SupportedCurrencies = CurrencyCodes.Supported,
             ServerTimeUtc = nowUtc.ToString("o"),
             ServerTimeCostaRica = CostaRicaTimeHelper.FormatCostaRicaIso(nowUtc),
-            AuthenticationStatus = "No habilitada aún (Operador Local Sin Autenticar - Protección Temporal de Escritura Demo)",
+            AuthenticationStatus = "ASP.NET Core Identity: sesión individual HTTPS, cookies seguras, CSRF y permisos del servidor.",
             Modules = new[]
             {
                 new { Id = "dashboard", Name = "Dashboard Gerencial de Inicio", Status = "Activo (Bloque 6A)", Description = "Resumen ejecutivo conectado en vivo a PostgreSQL (Comercial, Servicios, Talento, BPM, Economía ERP y Atención Requerida)." },

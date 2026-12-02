@@ -134,7 +134,7 @@ export const VacanciesPage: React.FC<VacanciesPageProps> = ({
 
   // Protección temporal de escritura reutilizada
   const [isWriteAuthorized, setIsWriteAuthorized] = useState<boolean>(() =>
-    hasActiveDemoWriteSession()
+    hasActiveDemoWriteSession('Recruitment.Write')
   );
   const [operatorRef, setOperatorRef] = useState<string>(() => getActiveOperatorReference());
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -163,12 +163,12 @@ export const VacanciesPage: React.FC<VacanciesPageProps> = ({
   }, [searchInput]);
 
   const syncAuthSession = useCallback(() => {
-    setIsWriteAuthorized(hasActiveDemoWriteSession());
+    setIsWriteAuthorized(hasActiveDemoWriteSession('Recruitment.Write'));
     setOperatorRef(getActiveOperatorReference());
   }, []);
 
   const requireWriteOrRun = useCallback((action: () => void) => {
-    if (hasActiveDemoWriteSession()) {
+    if (hasActiveDemoWriteSession('Recruitment.Write')) {
       action();
     } else {
       setPendingPostAuthAction(() => action);
@@ -484,22 +484,24 @@ export const VacanciesPage: React.FC<VacanciesPageProps> = ({
               </span>
               <button
                 type="button"
+                disabled
                 onClick={() => {
                   clearDemoWriteSession();
                   syncAuthSession();
                 }}
                 className="ml-1 text-[11px] font-bold text-emerald-900 underline hover:no-underline"
               >
-                Bloquear
+                Sesión individual
               </button>
             </div>
           ) : (
             <button
               type="button"
+              disabled
               onClick={() => setShowAuthModal(true)}
               className="px-3.5 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-amber-100 transition-colors"
             >
-              Habilitar escritura protegida
+              Solo lectura · Sin permiso de escritura
             </button>
           )}
 

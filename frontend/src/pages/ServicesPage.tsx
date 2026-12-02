@@ -96,7 +96,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
 
   // Protección temporal de escritura existente (sin mecanismo paralelo)
   const [isWriteAuthorized, setIsWriteAuthorized] = useState<boolean>(() =>
-    hasActiveDemoWriteSession()
+    hasActiveDemoWriteSession('Commercial.Write')
   );
   const [operatorRef, setOperatorRef] = useState<string>(() => getActiveOperatorReference());
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -114,7 +114,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
   }, [searchInput]);
 
   const syncAuthSession = useCallback(() => {
-    setIsWriteAuthorized(hasActiveDemoWriteSession());
+    setIsWriteAuthorized(hasActiveDemoWriteSession('Commercial.Write'));
     setOperatorRef(getActiveOperatorReference());
   }, []);
 
@@ -174,7 +174,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
 
   const requireWriteAuthThen = useCallback(
     (action: () => void) => {
-      if (hasActiveDemoWriteSession()) {
+      if (hasActiveDemoWriteSession('Commercial.Write')) {
         syncAuthSession();
         action();
       } else {
@@ -203,7 +203,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
       setActiveView('orders');
       fetchServiceDetail(svcId)
         .then((det) => setSelectedDetail(det))
-        .catch(() => {});
+        .catch(err => setBanner({ type: 'error', message: err?.message || 'No fue posible abrir el servicio.' }));
     }
   }, [
     preselectedContractIdForActivation,
@@ -440,14 +440,15 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                       message: 'Sesión temporal de escritura bloqueada en esta pestaña (modo solo lectura).',
                     });
                   }}
+                  disabled
                   className="ml-1 text-[11px] underline text-emerald-700 hover:text-emerald-900 font-medium"
                 >
-                  Bloquear
+                  Sesión individual
                 </button>
               </div>
             ) : (
               <button
-                type="button"
+                type="button" disabled
                 onClick={() => {
                   setPendingPostAuthAction(null);
                   setShowAuthModal(true);
@@ -457,13 +458,14 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                 <svg className="w-3.5 h-3.5 text-[#6366F1]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                 </svg>
-                <span>Modo Solo Lectura · Habilitar Edición</span>
+                <span>Solo lectura · Sin permiso de escritura</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => handleOpenActivateModal()}
+              disabled={!isWriteAuthorized}
               className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white text-xs font-semibold shadow-sm hover:opacity-95 transition-all flex items-center gap-1.5"
             >
               <span className="text-sm leading-none">+</span>
@@ -522,6 +524,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
               </div>
               <button
                 type="button"
+                disabled={!isWriteAuthorized}
                 onClick={() =>
                   handleOpenActivateModal(catalogs.eligibleContracts[0].contractId)
                 }

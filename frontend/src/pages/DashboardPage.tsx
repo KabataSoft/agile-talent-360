@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { canAccessModule, hasPermission } from '../services/auth';
 import {
   formatErpMargin,
   formatErpMoney,
@@ -1651,6 +1652,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   <div className="shrink-0 flex items-center">
                     <button
                       type="button"
+                      disabled={!canAccessModule(act.navigation.module) ||
+                        (act.navigation.entityType === 'activateServiceForContract' && !hasPermission('Commercial.Write'))}
+                      title={act.navigation.entityType === 'activateServiceForContract' && !hasPermission('Commercial.Write')
+                        ? 'Solo lectura · Sin permiso de escritura' : undefined}
                       onClick={() =>
                         handleNavigateTarget(
                           act.navigation.module,
@@ -1709,4 +1714,3 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     </div>
   );
 };
-

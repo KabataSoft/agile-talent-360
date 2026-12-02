@@ -2,6 +2,7 @@ using System.Text.Json;
 using AgileTalent360.WebApi.Data;
 using AgileTalent360.WebApi.DTOs.Reports;
 using AgileTalent360.WebApi.Services;
+using AgileTalent360.WebApi.Security;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AgileTalent360.WebApi.Controllers;
@@ -34,7 +35,24 @@ public sealed class ReportsController : ControllerBase
     public async Task<ActionResult<ReportsCatalogResponseDto>> GetCatalog(CancellationToken cancellationToken)
     {
         var catalog = await _reportService.GetCatalogsAsync(cancellationToken);
-        return Ok(catalog);
+        return Ok(new ReportsCatalogResponseDto
+        {
+            GeneratedAtNaturalCr = catalog.GeneratedAtNaturalCr,
+            AuthenticationLimitationNotice = "Bloque 6C: acceso autenticado y autorizado por familia de reporte.",
+            PrivacyAndPiiNotice = catalog.PrivacyAndPiiNotice,
+            MetabaseComplementaryNotice = catalog.MetabaseComplementaryNotice,
+            MaxCsvExportRows = catalog.MaxCsvExportRows,
+            Families = catalog.Families.Where(f => PermissionCatalog.ReportPermission(f.Key) is { } p && PermissionCatalog.Has(User, p)).ToArray(),
+            Clients = catalog.Clients,
+            Contracts = PermissionCatalog.Has(User, "Commercial.Read") ? catalog.Contracts : [],
+            Services = catalog.Services,
+            Vacancies = PermissionCatalog.Has(User, "Reports.Recruitment") ? catalog.Vacancies : [],
+            Responsibles = catalog.Responsibles,
+            Currencies = catalog.Currencies,
+            Priorities = catalog.Priorities,
+            StatusesByFamily = catalog.StatusesByFamily.Where(f => PermissionCatalog.ReportPermission(f.Key) is { } p && PermissionCatalog.Has(User, p))
+                .ToDictionary(f => f.Key, f => f.Value)
+        });
     }
 
     [HttpGet("comercial")]
@@ -128,7 +146,7 @@ public sealed class ReportsController : ControllerBase
     }
 
     [HttpGet("{reportKey}/export.csv")]
-    [Produces("text/csv")]
+    [Produces("text/csv", "application/json")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ExportReportCsv(
@@ -147,7 +165,7 @@ public sealed class ReportsController : ControllerBase
             _auditService.StageEvent(
                 module: "Reportes",
                 entityName: "CsvExport",
-                entityId: reportKey,
+                entityId: PermissionCatalog.ReportPermission(reportKey) is null ? "unknown" : reportKey,
                 action: "Export",
                 details: BuildExportAuditDetails(query, csv.ExportedRowsCount, csv.IsTruncatedByLimit),
                 result: "Success");
@@ -155,18 +173,18 @@ public sealed class ReportsController : ControllerBase
 
             return File(csv.ContentBytes, csv.ContentType, csv.FileName);
         }
-        catch (ArgumentException ex)
+        catch (ArgumentException)
         {
             _auditService.StageEvent(
                 module: "Reportes",
                 entityName: "CsvExport",
-                entityId: reportKey,
+                entityId: PermissionCatalog.ReportPermission(reportKey) is null ? "unknown" : reportKey,
                 action: "Export",
-                details: $"Intento de exportación rechazado por filtros inválidos: {ex.Message}",
+                details: BuildExportAuditDetails(query, 0, false),
                 result: "Failed");
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            return BadRequest(new { code = "INVALID_REPORT_EXPORT_REQUEST", message = ex.Message });
+            return BadRequest(new { code = "INVALID_REPORT_EXPORT_REQUEST", message = "La solicitud de exportación contiene filtros no válidos." });
         }
     }
 
@@ -174,15 +192,10 @@ public sealed class ReportsController : ControllerBase
     {
         var filters = new
         {
-            search = query.Search,
             clientId = query.ClientId,
             serviceId = query.ServiceId,
             contractId = query.ContractId,
             jobPositionId = query.JobPositionId,
-            responsible = query.Responsible,
-            status = query.Status,
-            priority = query.Priority,
-            currency = query.Currency,
             dateFrom = query.DateFrom,
             dateTo = query.DateTo,
             exportedRowsCount,

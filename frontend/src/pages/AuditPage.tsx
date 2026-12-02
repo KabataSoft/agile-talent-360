@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { fetchAuditLogs } from '../services/auditApi';
 import { AuditLogEntry, AuditLogFilterOptions, AuditQueryFilters } from '../types/audit';
+import { canAccessModule, hasPermission, useSession } from '../services/auth';
+import { ModuleId } from '../types/navigation';
+import { DashboardEntityTargetType } from '../types/dashboard';
 
 const EMPTY_FILTER_OPTIONS: AuditLogFilterOptions = {
   modules: [],
@@ -16,6 +19,9 @@ const ACTOR_TYPE_LABELS: Record<string, string> = {
   UnauthenticatedLocalOperator: 'Operador local (sin autenticar)',
   DemoProtectedOperator: 'Operador local (clave demo verificada)',
   AuthenticatedUser: 'Usuario autenticado',
+  Authentication: 'Intento de autenticación',
+  SystemConfiguration: 'Configuración del sistema',
+  OfflineBootstrap: 'Aprovisionamiento local',
 };
 
 const RESULT_BADGE_CLASSES: Record<string, string> = {
@@ -26,7 +32,22 @@ const RESULT_BADGE_CLASSES: Record<string, string> = {
 
 const DEFAULT_PAGE_SIZE = 25;
 
-export const AuditPage: React.FC = () => {
+interface AuditPageProps {
+  onNavigateToEntity: (module: ModuleId, entityType?: DashboardEntityTargetType | null, entityId?: number | null) => void;
+}
+const AUDIT_TARGETS: Record<string, [ModuleId, DashboardEntityTargetType]> = {
+  Client: ['crm', 'client'],
+  Opportunity: ['oportunidades', 'opportunity'],
+  Contract: ['contratos', 'contract'],
+  Service: ['servicios', 'service'],
+  JobPosition: ['talento-vacantes', 'vacancy'],
+  Candidate: ['talento-candidatos', 'candidate'],
+  Interview: ['talento-entrevistas', 'interview'],
+  ClientDecision: ['talento-seguimiento', 'clientDecision'],
+};
+export const AuditPage: React.FC<AuditPageProps> = ({ onNavigateToEntity }) => {
+  const session = useSession();
+  const reservedDetails = !hasPermission('Users.Manage');
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [filterOptions, setFilterOptions] = useState<AuditLogFilterOptions>(EMPTY_FILTER_OPTIONS);
   const [pagination, setPagination] = useState({
@@ -107,6 +128,9 @@ export const AuditPage: React.FC = () => {
     if (page < 1 || page > pagination.totalPages) return;
     setFilters((prev) => ({ ...prev, page }));
   };
+  const selectedTarget = selectedLog ? AUDIT_TARGETS[selectedLog.entityName] : undefined;
+  const selectedEntityId = selectedLog?.entityId && /^[1-9]\d*$/.test(selectedLog.entityId)
+    ? Number(selectedLog.entityId) : null;
 
   return (
     <div className="space-y-6">
@@ -131,9 +155,8 @@ export const AuditPage: React.FC = () => {
 
           <div className="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200 max-w-xs">
             <span className="font-semibold block text-slate-700">Estado de autenticación individual:</span>
-            Aún no habilitada. Las acciones recientes se atribuyen al operador local, al cargador
-            controlado de datos sintéticos o a claves de escritura de demostración — nunca a personas
-            reales no verificadas.
+            {session?.fullName || session?.userName} · {session?.roles.join(', ')}.
+            Los actores históricos conservan su atribución original; los datos reservados no se reconstruyen.
           </div>
         </div>
       </div>
@@ -341,7 +364,7 @@ export const AuditPage: React.FC = () => {
                         )}
                       </td>
                       <td className="py-3 text-slate-600">
-                        <div className="font-mono text-[11px]">{log.performedBy}</div>
+                        <div className="font-mono text-[11px]">{reservedDetails ? 'Detalle reservado' : log.performedBy || 'Sin responsable registrado'}</div>
                         <div className="text-[10px] text-slate-400">
                           {ACTOR_TYPE_LABELS[log.actorType] ?? log.actorType}
                           {log.isVerifiedIndividualActor ? '' : ' (no verificado)'}
@@ -447,7 +470,7 @@ export const AuditPage: React.FC = () => {
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="font-semibold text-slate-500">Responsable declarado</dt>
-                <dd className="text-slate-800 font-mono text-right">{selectedLog.performedBy}</dd>
+                <dd className="text-slate-800 font-mono text-right">{reservedDetails ? 'Detalle reservado' : selectedLog.performedBy || 'Sin responsable registrado'}</dd>
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="font-semibold text-slate-500">Tipo de actor</dt>
@@ -457,7 +480,7 @@ export const AuditPage: React.FC = () => {
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="font-semibold text-slate-500">Dirección IP</dt>
-                <dd className="text-slate-800 font-mono">{selectedLog.ipAddress}</dd>
+                <dd className="text-slate-800 font-mono">{reservedDetails ? 'Detalle reservado' : selectedLog.ipAddress || 'Sin dirección registrada'}</dd>
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="font-semibold text-slate-500">Resultado</dt>
@@ -466,10 +489,19 @@ export const AuditPage: React.FC = () => {
               <div>
                 <dt className="font-semibold text-slate-500 mb-1">Detalle</dt>
                 <dd className="text-slate-700 bg-slate-50 rounded-lg p-2 break-words">
-                  {selectedLog.details || 'Sin detalle adicional registrado.'}
+                  {reservedDetails ? 'Detalle reservado' : selectedLog.details || 'Sin detalle adicional registrado.'}
                 </dd>
               </div>
             </dl>
+            {selectedTarget && selectedEntityId && Number.isSafeInteger(selectedEntityId) && canAccessModule(selectedTarget[0]) && (
+              <button type="button" className="mt-4 px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-sm font-semibold"
+                onClick={() => {
+                  setSelectedLog(null);
+                  onNavigateToEntity(selectedTarget[0], selectedTarget[1], selectedEntityId);
+                }}>
+                Abrir expediente asociado
+              </button>
+            )}
           </div>
         </div>
       )}

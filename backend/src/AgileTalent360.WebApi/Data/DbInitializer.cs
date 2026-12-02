@@ -19,9 +19,12 @@ public static partial class DbInitializer
         {
             if (context.Database.IsRelational())
             {
-                await UpgradeFromEnsureCreatedBaselineIfNeededAsync(context, logger);
-                await context.Database.MigrateAsync();
-                logger.LogInformation("Migraciones de Entity Framework Core aplicadas correctamente en PostgreSQL.");
+                var pendingMigrations = await context.Database.GetPendingMigrationsAsync();
+                if (pendingMigrations.Any())
+                {
+                    throw new InvalidOperationException(
+                        "Hay migraciones pendientes. Su aplicacion requiere respaldo y autorizacion explicita; el arranque no modifica el esquema.");
+                }
 
                 await EnsureMetabaseReadOnlyRoleAsync(context, logger);
             }
@@ -61,35 +64,53 @@ public static partial class DbInitializer
         var readOnlyUser = (Environment.GetEnvironmentVariable("METABASE_READONLY_USER") ?? "metabase_reader").Trim();
         var readOnlyPassword = Environment.GetEnvironmentVariable("METABASE_READONLY_PASSWORD");
 
-        if (string.IsNullOrWhiteSpace(readOnlyPassword))
-        {
-            logger.LogInformation("METABASE_READONLY_PASSWORD no definida en entorno; se omite creación automática del usuario de solo lectura.");
-            return;
-        }
-
         if (!ValidPgRoleRegex().IsMatch(readOnlyUser))
         {
-            logger.LogWarning("El nombre de rol '{Role}' para Metabase no cumple el formato seguro esperado.", readOnlyUser);
-            return;
+            throw new InvalidOperationException("El nombre del rol de Metabase no cumple el formato seguro esperado.");
         }
 
-        var escapedPassword = readOnlyPassword.Replace("'", "''", StringComparison.Ordinal);
+        var escapedPassword = readOnlyPassword?.Replace("'", "''", StringComparison.Ordinal) ?? "";
+        var passwordConfigured = !string.IsNullOrWhiteSpace(readOnlyPassword) ? "TRUE" : "FALSE";
 
         var sql = $@"
 DO $body$
+DECLARE
+    identity_table text;
+    business_table record;
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = '{readOnlyUser}') THEN
+        IF NOT {passwordConfigured} THEN
+            RETURN;
+        END IF;
         EXECUTE format('CREATE ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION', '{readOnlyUser}', '{escapedPassword}');
-    ELSE
+    ELSIF {passwordConfigured} THEN
         EXECUTE format('ALTER ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION', '{readOnlyUser}', '{escapedPassword}');
     END IF;
 
+    EXECUTE format('ALTER ROLE %I NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS', '{readOnlyUser}');
     EXECUTE format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), '{readOnlyUser}');
     EXECUTE format('GRANT USAGE ON SCHEMA public TO %I', '{readOnlyUser}');
     EXECUTE format('REVOKE CREATE ON SCHEMA public FROM %I', '{readOnlyUser}');
     EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM %I', '{readOnlyUser}');
-    EXECUTE format('GRANT SELECT ON ALL TABLES IN SCHEMA public TO %I', '{readOnlyUser}');
-    EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO %I', '{readOnlyUser}');
+    FOR business_table IN
+        SELECT tablename FROM pg_tables
+        WHERE schemaname = 'public' AND tablename NOT LIKE 'AspNet%'
+    LOOP
+        EXECUTE format('GRANT SELECT ON TABLE public.%I TO %I', business_table.tablename, '{readOnlyUser}');
+    END LOOP;
+    FOREACH identity_table IN ARRAY ARRAY[
+        'AspNetUsers', 'AspNetRoles', 'AspNetUserRoles', 'AspNetUserClaims',
+        'AspNetUserLogins', 'AspNetUserTokens', 'AspNetRoleClaims']
+    LOOP
+        IF to_regclass(format('public.%I', identity_table)) IS NOT NULL THEN
+            EXECUTE format('REVOKE ALL ON TABLE public.%I FROM PUBLIC', identity_table);
+            EXECUTE format('REVOKE ALL ON TABLE public.%I FROM %I', identity_table, '{readOnlyUser}');
+            IF has_table_privilege('{readOnlyUser}', format('public.%I', identity_table), 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') THEN
+                RAISE EXCEPTION 'El rol analitico conserva privilegios heredados sobre Identity; revise sus membresias.';
+            END IF;
+        END IF;
+    END LOOP;
+    EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT ON TABLES FROM %I', '{readOnlyUser}');
     EXECUTE format('ALTER ROLE %I SET default_transaction_read_only = on', '{readOnlyUser}');
 END
 $body$;";

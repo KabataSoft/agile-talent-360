@@ -1,4 +1,5 @@
 import { ApplicationStageHistoryItem } from '../types/candidates';
+import { apiFetch as fetch } from './auth';
 import {
   ClientDecisionAuditEntry,
   ClientDecisionBpmSummary,

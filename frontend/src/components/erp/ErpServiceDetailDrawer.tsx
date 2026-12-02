@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { hasPermission } from '../../services/auth';
 import {
   ErpCostEntry,
   ErpRevenueEntry,
@@ -106,6 +107,7 @@ export const ErpServiceDetailDrawer: React.FC<ErpServiceDetailDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onRegisterRevenue(s.serviceId)}
+                  disabled={!hasPermission('Finance.Write')}
                   className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#7C3AED] text-white text-xs font-semibold shadow-sm hover:opacity-95"
                 >
                   + Registrar ingreso
@@ -113,6 +115,7 @@ export const ErpServiceDetailDrawer: React.FC<ErpServiceDetailDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onRegisterCost(s.serviceId)}
+                  disabled={!hasPermission('Finance.Write')}
                   className="px-3 py-1.5 rounded-xl bg-cyan-600 text-white text-xs font-semibold shadow-sm hover:bg-cyan-500"
                 >
                   + Registrar costo operativo
@@ -158,6 +161,7 @@ export const ErpServiceDetailDrawer: React.FC<ErpServiceDetailDrawerProps> = ({
 
         {/* Contenido */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+          {!hasPermission('Finance.Write') && <p className="text-xs text-slate-600 bg-slate-100 rounded-xl p-3">Solo lectura · Sin permiso de escritura financiera.</p>}
           {!s.isComparableInContractCurrency && s.marginUnavailableReason && (
             <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950">
               <p className="font-bold">Advertencia de comparabilidad multimoneda</p>
@@ -227,6 +231,7 @@ export const ErpServiceDetailDrawer: React.FC<ErpServiceDetailDrawerProps> = ({
                             key={v.id}
                             type="button"
                             onClick={() => onNavigateToVacancy?.(v.id)}
+                            disabled={!hasPermission('Recruitment.Read')}
                             className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold hover:bg-indigo-100"
                           >
                             {v.jobCode}
@@ -425,6 +430,7 @@ export const ErpServiceDetailDrawer: React.FC<ErpServiceDetailDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => onRegisterRevenue(s.serviceId)}
+                    disabled={!hasPermission('Finance.Write')}
                     className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700"
                   >
                     + Nuevo ingreso
@@ -511,6 +517,7 @@ export const ErpServiceDetailDrawer: React.FC<ErpServiceDetailDrawerProps> = ({
                             <button
                               type="button"
                               onClick={() => onUpdateRevenueStatus(rev)}
+                              disabled={!hasPermission('Finance.Write')}
                               className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold hover:bg-slate-100"
                             >
                               Actualizar facturación / cobro
@@ -520,6 +527,7 @@ export const ErpServiceDetailDrawer: React.FC<ErpServiceDetailDrawerProps> = ({
                             <button
                               type="button"
                               onClick={() => onRectifyRevenue(rev)}
+                              disabled={!hasPermission('Finance.Write')}
                               className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 font-semibold hover:bg-amber-100"
                             >
                               Ajuste rectificativo
@@ -544,6 +552,7 @@ export const ErpServiceDetailDrawer: React.FC<ErpServiceDetailDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => onRegisterCost(s.serviceId)}
+                    disabled={!hasPermission('Finance.Write')}
                     className="px-3 py-1.5 rounded-xl bg-cyan-600 text-white font-semibold hover:bg-cyan-700"
                   >
                     + Nuevo costo
@@ -612,6 +621,7 @@ export const ErpServiceDetailDrawer: React.FC<ErpServiceDetailDrawerProps> = ({
                           <button
                             type="button"
                             onClick={() => onRectifyCost(cost)}
+                            disabled={!hasPermission('Finance.Write')}
                             className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 font-semibold hover:bg-amber-100"
                           >
                             Ajuste rectificativo

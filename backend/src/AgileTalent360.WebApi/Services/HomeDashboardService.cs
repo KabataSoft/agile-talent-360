@@ -552,12 +552,12 @@ public sealed class HomeDashboardService : IHomeDashboardService
         foreach (var anomalousInt in interviewsOverview.Items.Where(i => i.HasTemporalAnomaly))
         {
             excludedAnomalySummaries.Add(
-                $"INT-{anomalousInt.Id:D4} ({anomalousInt.CandidateFullName} · {anomalousInt.JobCode}): anomalía temporal histórica preservada e identificada; excluida de cálculos BPM.");
+                $"INT-{anomalousInt.Id:D4} ({anomalousInt.CandidateCode} · {anomalousInt.JobCode}): anomalía temporal histórica preservada e identificada; excluida de cálculos BPM.");
         }
         foreach (var anomalousDec in decisionsOverview.Items.Where(d => d.IsExcludedFromBpmMetrics))
         {
             excludedAnomalySummaries.Add(
-                $"{anomalousDec.DecisionCode} ({anomalousDec.CandidateFullName} · {anomalousDec.PositionCode}): excluido de promedios BPM por inconsistencia de secuencia.");
+                $"{anomalousDec.DecisionCode} ({anomalousDec.CandidateCode} · {anomalousDec.PositionCode}): excluido de promedios BPM por inconsistencia de secuencia.");
         }
 
         var directDecisionAnomaliesCount = decisionsOverview.BpmComparison.ObservedAgileTalent360.ExcludedTemporalAnomalyRecordsCount;
@@ -672,7 +672,7 @@ public sealed class HomeDashboardService : IHomeDashboardService
                 CommitmentType = "Interview",
                 TypeBadgeLabel = "Entrevista",
                 ReferenceCode = code,
-                Title = $"{iv.InterviewType} — {iv.CandidateFullName}",
+                Title = $"{iv.InterviewType} — {iv.CandidateCode}",
                 Subtitle = $"{iv.JobCode} · {iv.JobTitle} ({iv.ClientName})",
                 ResponsibleName = iv.InterviewerName,
                 ScheduledOrDeadlineUtc = iv.ScheduledAtUtc,
@@ -705,7 +705,7 @@ public sealed class HomeDashboardService : IHomeDashboardService
                 CommitmentType = "ClientDecision",
                 TypeBadgeLabel = "Decisión cliente",
                 ReferenceCode = dec.DecisionCode,
-                Title = $"Respuesta cliente — {dec.CandidateFullName}",
+                Title = $"Respuesta cliente — {dec.CandidateCode}",
                 Subtitle = $"{dec.PositionCode} · {dec.PositionTitle} ({dec.ClientName})",
                 ResponsibleName = dec.CoordinatorName,
                 ScheduledOrDeadlineUtc = dec.DecisionDeadlineUtc,
@@ -892,7 +892,7 @@ public sealed class HomeDashboardService : IHomeDashboardService
                 CategoryLabel = "Decisión de cliente vencida",
                 WhatHappened = "Plazo de respuesta del cliente vencido sin resolución definitiva",
                 EntityCode = dec.DecisionCode,
-                EntityTitle = $"{dec.CandidateFullName} → {dec.PositionCode} ({dec.PositionTitle})",
+                EntityTitle = $"{dec.CandidateCode} → {dec.PositionCode} ({dec.PositionTitle})",
                 ClientName = dec.ClientName,
                 WhyAttentionNeeded =
                     "El expediente presentado al cliente superó su fecha compromiso sin fallo definitivo, generando cuello de botella en el cierre de la vacante.",
@@ -923,7 +923,7 @@ public sealed class HomeDashboardService : IHomeDashboardService
                 CategoryLabel = "Entrevista vencida",
                 WhatHappened = "Entrevista programada vencida sin registro de realización",
                 EntityCode = code,
-                EntityTitle = $"{iv.CandidateFullName} · {iv.JobCode} ({iv.InterviewType})",
+                EntityTitle = $"{iv.CandidateCode} · {iv.JobCode} ({iv.InterviewType})",
                 ClientName = iv.ClientName,
                 WhyAttentionNeeded =
                     "La fecha y hora programada ya transcurrió sin cierre operativo; debe registrarse su evaluación manual, inasistencia o reprogramación formal.",
@@ -1021,7 +1021,7 @@ public sealed class HomeDashboardService : IHomeDashboardService
                     ? $"Compromiso de decisión del cliente vence dentro de las próximas {effectiveDueSoonHours} h"
                     : "Finalista en espera de evaluación o información adicional del cliente",
                 EntityCode = dec.DecisionCode,
-                EntityTitle = $"{dec.CandidateFullName} → {dec.PositionCode} ({dec.PositionTitle})",
+                EntityTitle = $"{dec.CandidateCode} → {dec.PositionCode} ({dec.PositionTitle})",
                 ClientName = dec.ClientName,
                 WhyAttentionNeeded =
                     "Requiere gestión preventiva con el contacto decisor para evitar incumplimiento del plazo de respuesta.",
@@ -1119,7 +1119,7 @@ public sealed class HomeDashboardService : IHomeDashboardService
                 CategoryLabel = "Formalización de contratación",
                 WhatHappened = "Candidato aprobado por el cliente aún no registra transición formal a etapa Contratado",
                 EntityCode = dec.CandidateCode,
-                EntityTitle = $"{dec.CandidateFullName} · {dec.PositionCode}",
+                EntityTitle = $"{dec.CandidateCode} · {dec.PositionCode}",
                 ClientName = dec.ClientName,
                 WhyAttentionNeeded =
                     "Por integridad operativa, una decisión favorable del cliente no se contabiliza como contratación hasta completar la transición formal de la postulación.",
@@ -1231,7 +1231,7 @@ public sealed class HomeDashboardService : IHomeDashboardService
                 CategoryLabel = "Entrevista próxima",
                 WhatHappened = $"Entrevista programada dentro de las próximas {effectiveDueSoonHours} h",
                 EntityCode = code,
-                EntityTitle = $"{iv.CandidateFullName} · {iv.JobCode} ({iv.InterviewType})",
+                EntityTitle = $"{iv.CandidateCode} · {iv.JobCode} ({iv.InterviewType})",
                 ClientName = iv.ClientName,
                 WhyAttentionNeeded =
                     "Verificar disponibilidad de entrevistador y candidato para evitar reprogramaciones o ausencias.",

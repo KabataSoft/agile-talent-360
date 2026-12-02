@@ -43,7 +43,7 @@ export const TopWaveBanner: React.FC<TopWaveBannerProps> = ({
     };
   }, []);
 
-  const isHealthy = health?.status === 'Healthy' && health?.database.connected === true;
+  const isHealthy = health?.status === 'Healthy';
 
   const currentCostaRicaDateLabel = React.useMemo(() => {
     const raw = new Intl.DateTimeFormat('es-CR', {

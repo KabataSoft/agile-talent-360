@@ -1,3 +1,4 @@
+import { apiFetch as fetch } from './auth';
 import { AuditLogListResponse, AuditQueryFilters } from '../types/audit';
 import { parseResponseOrThrow } from './clientsApi';
 

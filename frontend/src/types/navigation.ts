@@ -1,4 +1,5 @@
 export type ModuleId = 
+  | 'usuarios'
   | 'inicio'
   | 'crm' 
   | 'oportunidades'

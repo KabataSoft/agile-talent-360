@@ -21,7 +21,10 @@ USER root
 RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
 
 # Crear usuario seguro sin privilegios de root
-RUN adduser --disabled-password --home /app --gecos '' appuser && chown -R appuser /app
+RUN adduser --disabled-password --home /app --gecos '' appuser \
+    && mkdir -p /var/agile-talent/keys \
+    && chown -R appuser /app /var/agile-talent \
+    && chmod 700 /var/agile-talent/keys
 USER appuser
 
 COPY --from=publish /app/publish .

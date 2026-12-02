@@ -1,3 +1,4 @@
+import { apiFetch as fetch } from './auth';
 import { HomeDashboardResponse } from '../types/dashboard';
 import { parseResponseOrThrow } from './clientsApi';
 

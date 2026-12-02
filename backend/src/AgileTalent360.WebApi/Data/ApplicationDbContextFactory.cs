@@ -7,11 +7,15 @@ public sealed class ApplicationDbContextFactory : IDesignTimeDbContextFactory<Ap
 {
     public ApplicationDbContext CreateDbContext(string[] args)
     {
-        var optionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>();
-        var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
-            ?? "Host=localhost;Port=5432;Database=agile_talent_360_db;Username=agile_admin;Password=CambiarEstePasswordSeguro123!";
+        // EF tooling must not silently target the API database.
+        var connectionString = Environment.GetEnvironmentVariable("EF_MIGRATION_CONNECTION");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "Defina EF_MIGRATION_CONNECTION explicitamente. No se usa la conexion de la API.");
+        }
 
-        optionsBuilder.UseNpgsql(connectionString);
-        return new ApplicationDbContext(optionsBuilder.Options);
+        return new ApplicationDbContext(
+            new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connectionString).Options);
     }
 }

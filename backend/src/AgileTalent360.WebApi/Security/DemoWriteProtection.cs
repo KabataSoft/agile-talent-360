@@ -100,6 +100,12 @@ public sealed class DemoWriteAuthorizationFilter : IAsyncActionFilter
 
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
+        if (context.HttpContext.User.Identity?.IsAuthenticated == true)
+        {
+            await next();
+            return;
+        }
+
         var outcome = _validator.Validate(context.HttpContext);
 
         switch (outcome)

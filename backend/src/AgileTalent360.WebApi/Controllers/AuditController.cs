@@ -1,5 +1,6 @@
 using AgileTalent360.WebApi.DTOs.Audit;
 using AgileTalent360.WebApi.Services;
+using AgileTalent360.WebApi.Security;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AgileTalent360.WebApi.Controllers;
@@ -28,6 +29,19 @@ public sealed class AuditController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _auditQueryService.QueryAsync(query, cancellationToken);
+        if (!User.IsInRole(IdentitySecurityConfiguration.Administrator))
+            result = new AuditLogListResponseDto
+            {
+                Pagination = result.Pagination, FilterOptions = result.FilterOptions,
+                Items = result.Items.Select(item => new AuditLogEntryDto
+                {
+                    Id = item.Id, Module = item.Module, EntityName = item.EntityName, EntityId = item.EntityId,
+                    Action = item.Action, ActorType = item.ActorType, Result = item.Result,
+                    TimestampUtc = item.TimestampUtc, TimestampCostaRica = item.TimestampCostaRica,
+                    IsSyntheticData = item.IsSyntheticData, IsVerifiedIndividualActor = item.IsVerifiedIndividualActor,
+                    PerformedBy = "Actor registrado", IpAddress = "NotCollected", Details = null
+                }).ToArray()
+            };
         return Ok(result);
     }
 }

@@ -1,0 +1,114 @@
+BLOCK 6C BACKEND INTEGRATION
+
+Only the already-authorized 20261202182756_Block6CIdentity schema is supported.
+Startup never migrates and never creates accounts. It idempotently creates the
+five named roles in a PostgreSQL advisory-locked transaction.
+
+AUTHENTICATION CONTRACT (same-origin HTTPS, credentials included)
+GET /api/auth/csrf: anonymous 200 {"requestToken":"..."}.
+Send the token in X-CSRF-TOKEN for EVERY POST/PUT/PATCH/DELETE, including login.
+The antiforgery cookie is HttpOnly, Secure, SameSite=Strict, host-only.
+Refresh the request token after login/logout; it is bound to the identity.
+GET /api/auth/session: 200 {id:number,userName,fullName,roles:[],permissions:[]},
+or 401 without a currently valid session.
+POST /api/auth/login: JSON {userName,password}; 200 same session DTO,
+generic 401 for incorrect, disabled or locked accounts, 400 for malformed
+requests/CSRF, 429 for throttling. Lockout: five failures, fifteen minutes.
+Throttle: ten login attempts per source / five minutes, sixty global / five
+minutes. Only explicitly trusted proxies can supply the source address.
+POST /api/auth/logout: authenticated + CSRF; 204. Revokes ALL account sessions
+by rotating the security stamp, not merely deleting a browser cookie.
+Every authenticated request checks the database for stamp/activity/lockout.
+Cookie: __Host-AgileTalent360; HttpOnly; Secure=Always; SameSite=Strict;
+Path=/; no Domain; session-only browser persistence; thirty-minute ABSOLUTE
+server lifetime; no sliding renewal. No bearer/localStorage tokens exist.
+All application responses use Cache-Control: no-store. Private endpoints return
+401/403 rather than login redirects. Never store password/session/CSRF in logs.
+
+PERMISSIONS AND PRIVACY
+Authoritative role grants: Security/PermissionCatalog.cs.
+Authoritative exhaustive controller/action matrix: EndpointPermissionConvention
+in that file. Unknown actions are denied, even to administrators. The endpoint
+matrix is checked against actual MVC endpoint metadata in HTTP integration tests.
+Only Health.GetHealth, Auth.Csrf and Auth.Login are anonymous.
+Administrators have all permissions.
+Gerencia: Dashboard.Read, Commercial.Read, Services.Read, Finance.Read,
+Reports.Read/Commercial/Recruitment/Finance/Export.
+Comercial: Commercial.Read/Write, Services.Read,
+Reports.Read/Commercial/Export.
+Reclutamiento: Recruitment.Read/Write, Candidates.ReadSensitive,
+Reports.Read/Recruitment/Export.
+Auditor: Audit.Read only. Historical audit Details, actor labels and IPs are
+redacted for this role because legacy details can contain finance/candidate PII.
+Users.Manage and Finance.Write are administrator-only.
+Commercial/service DTOs include economics: no recruitment/auditor access.
+Recruitment catalogs have operational service labels but no contract amounts.
+Report catalog families are filtered by permission; recruiter contract options
+are omitted. Commercial reports/exports require Reports.Commercial; recruitment
+families vacantes-reclutamiento, entrevistas-seleccion, decisiones-bpm require
+Reports.Recruitment; economico-erp requires Reports.Finance. Reports.Export
+also verifies the requested family, never grants arbitrary CSV access.
+Reports use candidate code/initials, not names/contact/salary. Dashboard uses
+candidate codes, not names; destination candidate APIs still enforce their own
+permission. Raw systeminfo, legacy security/demo tools and raw audit are admin
+only. DemoWriteProtection remains, but individually authorized authenticated
+users do not need a shared demo key.
+Audit export metadata retains only safe filter IDs/dates and row/truncation
+counts, never free-text searches/responsibles, raw invalid input or CSV rows.
+Authenticated audit actors use immutable Identity ID plus server-side label;
+X-Operator-Reference is ignored for authenticated requests.
+
+ADMINISTRATION CONTRACT (Users.Manage + CSRF on mutations)
+GET /api/users -> 200 [{id,userName,email,fullName,isActive,roles:[]}].
+POST /api/users {userName,email,fullName,password,role} -> 200 safe user DTO.
+PUT /api/users/{id}/role {role} -> 200 safe user DTO.
+PUT /api/users/{id}/active {isActive:boolean} -> 200 safe user DTO.
+Invalid/unsafe account changes: 400 ACCOUNT_CHANGE_REJECTED; missing user: 404.
+No self role/activity changes. No removal/disabling of last active admin.
+Account creation/change, audit and stamp invalidation share a transaction and
+cross-process advisory lock. Actor admin status is rechecked under that lock.
+Passwords, hashes, stamps and tokens are never returned.
+No public registration, external identity provider or email integration exists.
+
+OFFLINE INITIAL ADMIN (explicit operator-only action, NEVER an HTTP endpoint)
+dotnet AgileTalent360.WebApi.dll --bootstrap-admin
+Run the published application with its normal database configuration.
+Set AUTH_BOOTSTRAP_USERNAME, AUTH_BOOTSTRAP_EMAIL, AUTH_BOOTSTRAP_FULLNAME,
+AUTH_BOOTSTRAP_PASSWORD through the local process environment, or supply values
+at interactive prompts (password is masked). No values/passwords as arguments.
+Redirected/noninteractive stdin requires all four environment values.
+Native Identity hashing/password rules apply: length >=14, upper/lower/digit/
+non-alphanumeric. No default credentials exist. Exit 0 on success; 1 for
+rejected input or if ANY account exists. Atomic against concurrent processes.
+Creates roles and first administrator with audit in one transaction, exits
+without running DbInitializer/business seeding or opening an HTTP listener.
+Unset password environment immediately afterward. Do not execute against MAIN
+without the operator's separate provisioning approval.
+
+PARENT DEPLOYMENT REQUIREMENTS
+Terminate real trusted HTTPS at nginx; expose API only through that proxy.
+Set Auth__KnownProxies__0 (and indexed additional entries) to exact proxy IPs.
+No arbitrary forwarded headers, wildcard networks or certificate trust bypass.
+ASPNETCORE_FORWARDEDHEADERS_ENABLED=true is rejected intentionally.
+With no explicitly configured proxies, forwarded headers are ignored.
+Plain HTTP is rejected except minimal /api/health readiness.
+Set DataProtection__KeyPath=/var/agile-talent/keys and persist that directory
+across container replacement. Restrict its owner/permissions; keys decrypt
+session cookies. Default outside the repository is the application-local
+OS data directory, AgileTalent360/keys. All replicas need the same protected
+volume and application name. No application HTTPS/certificate bypass exists.
+Prefer serving frontend and /api on the same origin (SameSite=Strict).
+Cross-origin access is denied by default. If necessary configure explicit HTTPS
+authorities in Auth__AllowedOrigins__0 (indexed); HTTP/wildcards/paths fail startup.
+Disable any upstream caching; preserve Set-Cookie and X-CSRF-TOKEN.
+Frontend should trust session.permissions, not infer permissions from labels.
+Fetch CSRF before login, refresh after login, and never persist auth tokens.
+
+VALIDATION
+Use the isolated PostgreSQL server ONLY. TEST_POSTGRES_CONNECTION must use
+127.0.0.1, a non-5432 published port, identity_preflight_owner and the placeholder
+database agile_talent_360_block1_test. HTTP tests create/drop unique
+agile_identity_http_* databases and never use either preserved clone database.
+docker restart can change the published port: inspect docker port first.
+Run: dotnet test backend/AgileTalent360.sln
+Run: dotnet list backend/AgileTalent360.sln package --vulnerable --include-transitive
