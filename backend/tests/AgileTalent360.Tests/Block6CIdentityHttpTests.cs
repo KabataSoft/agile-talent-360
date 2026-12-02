@@ -141,6 +141,52 @@ public sealed class Block6CIdentityHttpTests
     }
 
     [Fact]
+    public async Task RealHttp_RestartPreservesSessionAccountAndKeys_ThenAllowsProtectedLogout()
+    {
+        await using var app = await IdentityHttpApp.CreateAsync();
+        using var browser = app.Browser();
+        var login = await Login(browser, "admin", app.Password);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var originalSession = (await login.Content.ReadFromJsonAsync<SessionDto>())!;
+        var cookie = login.Headers.GetValues("Set-Cookie")
+            .Single(c => c.StartsWith("__Host-AgileTalent360=")).Split(';')[0];
+        string? passwordHash = null, securityStamp = null;
+        await app.WithScope(async scope =>
+        {
+            var user = await scope.GetRequiredService<ApplicationDbContext>().Users.SingleAsync();
+            passwordHash = user.PasswordHash;
+            securityStamp = user.SecurityStamp;
+        });
+        Assert.NotNull(passwordHash);
+        await app.RestartAsync();
+        using var resumed = app.Browser(handleCookies: false);
+        resumed.DefaultRequestHeaders.Add("Cookie", cookie);
+        var sessionResponse = await resumed.GetAsync("/api/auth/session");
+        Assert.Equal(HttpStatusCode.OK, sessionResponse.StatusCode);
+        var restoredSession = (await sessionResponse.Content.ReadFromJsonAsync<SessionDto>())!;
+        Assert.Equal(originalSession.Id, restoredSession.Id);
+        Assert.Equal(originalSession.Roles, restoredSession.Roles);
+        Assert.Contains("Users.Manage", restoredSession.Permissions);
+        await app.WithScope(async scope =>
+        {
+            var user = await scope.GetRequiredService<ApplicationDbContext>().Users.SingleAsync();
+            Assert.True(passwordHash == user.PasswordHash, "El reinicio debe conservar el hash.");
+            Assert.True(securityStamp == user.SecurityStamp, "El reinicio no debe revocar la cuenta.");
+            Assert.Equal(5, await scope.GetRequiredService<ApplicationDbContext>().Roles.CountAsync());
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, (await resumed.PostAsync("/api/auth/logout", null)).StatusCode);
+        var csrf = await resumed.GetAsync("/api/auth/csrf");
+        Assert.Equal(HttpStatusCode.OK, csrf.StatusCode);
+        var csrfCookie = csrf.Headers.GetValues("Set-Cookie")
+            .Single(c => c.StartsWith("__Host-") && !c.StartsWith("__Host-AgileTalent360=")).Split(';')[0];
+        var token = (await csrf.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("requestToken").GetString();
+        resumed.DefaultRequestHeaders.Remove("Cookie");
+        resumed.DefaultRequestHeaders.Add("Cookie", $"{cookie}; {csrfCookie}");
+        resumed.DefaultRequestHeaders.Add("X-CSRF-TOKEN", token);
+        Assert.Equal(HttpStatusCode.NoContent, (await resumed.PostAsync("/api/auth/logout", null)).StatusCode);
+    }
+
+    [Fact]
     public async Task RealHttp_AllRoles_PrivateEndpointMatrix_Privacy_AndAuthorizedWrites()
     {
         await using var app = await IdentityHttpApp.CreateAsync();
@@ -432,19 +478,7 @@ public sealed class Block6CIdentityHttpTests
             app.connection = cs.ConnectionString;
             await using (var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(app.connection).Options))
                 await db.Database.MigrateAsync();
-            app.Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            {
-                builder.UseEnvironment("Testing");
-                builder.UseSetting("ConnectionStrings:DefaultConnection", app.connection);
-                builder.ConfigureLogging(logging => logging.ClearProviders());
-                builder.ConfigureServices(services =>
-                {
-                    services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
-                    services.AddDbContext<ApplicationDbContext>(o => o.UseNpgsql(app.connection));
-                    services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(app.keyPath));
-                    services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme, o => o.TimeProvider = app.Clock);
-                });
-            });
+            app.Factory = app.CreateFactory();
             await app.WithScope(async scope =>
             {
                 Assert.Equal(0, await scope.GetRequiredService<ApplicationDbContext>().Users.CountAsync());
@@ -463,6 +497,27 @@ public sealed class Block6CIdentityHttpTests
                     }, bootstrap: true));
             });
             return app;
+        }
+
+        private WebApplicationFactory<Program> CreateFactory() =>
+            new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Testing");
+                builder.UseSetting("ConnectionStrings:DefaultConnection", connection);
+                builder.ConfigureLogging(logging => logging.ClearProviders());
+                builder.ConfigureServices(services =>
+                {
+                    services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
+                    services.AddDbContext<ApplicationDbContext>(o => o.UseNpgsql(connection));
+                    services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keyPath));
+                    services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme, o => o.TimeProvider = Clock);
+                });
+            });
+
+        public async Task RestartAsync()
+        {
+            await Factory.DisposeAsync();
+            Factory = CreateFactory();
         }
 
         public HttpClient Browser(bool handleCookies = true) => Factory.CreateClient(new WebApplicationFactoryClientOptions

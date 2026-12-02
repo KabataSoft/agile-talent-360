@@ -6,6 +6,171 @@ La plataforma integra de manera modular los procesos de **CRM Comercial**, **Rec
 
 ---
 
+## Operación y recuperación — Bloque 6D
+
+Guía para la demostración **local**, no para despliegue público. Conservar el
+administrador existente: no ejecutar nuevamente el aprovisionamiento inicial,
+reinicializar Identity ni aplicar migraciones para resolver problemas de arranque.
+Las pruebas mutables usan únicamente PostgreSQL y cuentas sintéticas aislados.
+
+### Iniciar, comprobar y detener
+
+Desde este repositorio, con Docker Desktop disponible y el `.env` existente:
+
+```bash
+docker compose up -d db backend frontend
+docker start metabase-taller4
+docker compose ps
+curl --fail --cacert "$HOME/.config/agile-talent360/tls/localhost.pem" https://localhost:3443/api/health
+curl --fail http://localhost:3001/api/health
+```
+
+La aplicación está en **https://localhost:3443** y Metabase en
+**http://localhost:3001**. La API no publica un puerto propio; PostgreSQL y Metabase
+están limitados a loopback. Una respuesta 401 al consultar una API privada sin
+sesión es correcta; salud no debe mostrar errores internos ni configuración.
+Desde **Usuarios**, una cuenta administradora crea las demás cuentas y asigna
+un rol; no se puede modificar a sí misma ni desactivar al último administrador.
+Desde **Auditoría** se consultan filtros/detalles y trazabilidad de exportaciones,
+sin edición ni borrado del historial.
+
+Para detener de forma ordenada, fuera de una demostración:
+
+```bash
+docker compose stop frontend backend
+docker stop --time 45 metabase-taller4
+docker compose stop db
+```
+
+Esto interrumpe el servicio, pero conserva contenedores, cuentas y volúmenes.
+Nunca usar `down -v`, eliminar volúmenes ni reemplazar `.env` en una instalación
+con datos. Un reinicio de la API mantiene sesiones no vencidas si conserva las
+claves, la base y las estampas de seguridad; no extiende los 30 minutos absolutos.
+
+### Qué se respalda
+
+Inventario verificado en este entorno; la herramienta vuelve a inspeccionarlo:
+
+| Componente | Persistencia y recuperación |
+| :--- | :--- |
+| PostgreSQL 16 | `agile_talent_postgres_data`, montado en `/var/lib/postgresql/data`. Dumps lógicos de **todas** las bases no plantilla, incluidas `agile_talent_360_db` y `postgres`; globales, roles, permisos y configuración. |
+| Negocio e Identity | Todas las tablas, auditoría, usuarios/hashes/roles, migraciones EF, secuencias y restricciones. No se usa un nuevo semillero ni se reemplazan cuentas. |
+| Metabase v0.65.7 | `metabase-taller4-data` en `/metabase-data`; H2 real en `metabase.db/metabase.db.mv.db`. Incluye preguntas, dashboards, colecciones, conexiones y configuración. |
+| Data Protection | `agile_talent_identity_keys` en `/var/agile-talent/keys`, directorio privado, necesario para descifrar cookies existentes. |
+| TLS y configuración | Certificado/clave de `~/.config/agile-talent360/tls`, `.env` ignorado, configuración de contenedores, Compose, Dockerfiles, dependencias, versiones e identificadores exactos de imágenes. |
+
+El código y las plantillas sin secretos se versionan. Los dumps, H2, `.env`,
+claves privadas, inspecciones de contenedores y respaldos **no** se versionan.
+La referencia técnica completa y los límites están en `scripts/operations.txt`.
+Los binarios de las imágenes y el repositorio completo no se duplican en el
+bundle: conservar también el commit indicado y las imágenes exactas en un medio
+offline confiable si se requiere recuperación sin Internet.
+
+### Respaldo manual, listado y verificación
+
+Requiere Node 20 o superior y Docker local. No requiere instalar paquetes:
+
+```bash
+node scripts/recovery.mjs backup --allow-service-pause
+node scripts/recovery.mjs list
+node scripts/recovery.mjs verify /ruta/absoluta/al/respaldo
+node scripts/recovery.mjs restore-test /ruta/absoluta/al/respaldo
+node --test scripts/recovery.test.mjs
+```
+
+**Impacto:** el respaldo pausa brevemente la API y Metabase, cierra H2 limpiamente
+y mantiene PostgreSQL activo. Durante esa ventana la API no está disponible.
+El proceso reinicia solamente los servicios que estaban activos y comprueba su
+salud, también ante errores o interrupciones normales. No ejecutar otros
+escritores, DDL, rotaciones de claves ni tareas administrativas durante la captura.
+Ante una caída del host/daemon o SIGKILL, comprobar y arrancar manualmente los
+servicios: ningún script puede garantizar su recuperación en esas condiciones.
+
+Destino predeterminado: `~/.local/share/agile-talent360/backups/FECHA-UTC-ID`,
+fuera de Git, directorios 0700 y archivos 0600. `.env` de entrada debe ser propio,
+0600, ignorado y no versionado; `--env-file` permite una alternativa privada.
+`--root` admite otro directorio privado bajo HOME, nunca temporal, público o Git.
+No se sobrescriben ni eliminan respaldos anteriores.
+Un bloqueo exclusivo impide dos pausas simultáneas, incluso con destinos distintos.
+Si queda `~/.local/share/agile-talent360/backup.lock` tras una caída, revisar su
+`owner.json`, el proceso y los servicios antes de retirarlo manualmente; nunca
+se rompe automáticamente un bloqueo por su antigüedad.
+
+Cada bundle completo contiene `manifest.json`, `SHA256SUMS` y `COMPLETE`.
+Se verifican todas las sumas, permisos, rutas, archivos tar y catálogos oficiales
+`pg_restore --list`. Los directorios `.partial` no se aceptan como respaldo.
+Las sumas detectan corrupción, **no** autentican un archivo adversarial:
+restaurar únicamente respaldos confiables y mantener una copia externa cifrada.
+
+El ensayo crea recursos **nuevos**, etiquetados, sin red ni puertos publicados.
+Restaura globales y bases con herramientas oficiales, compara tablas/contenido,
+secuencias, restricciones, propietarios y permisos; comprueba lectura de negocio
+y rechazo de las siete tablas Identity al lector de Metabase. Verifica bytes y
+permisos de TLS/H2/claves. Arranca el Metabase recuperado sin acceso al origen,
+comprueba salud HTTP y conservación de preguntas/dashboards al detenerlo.
+No inicia sesión con usuarios reales ni arranca la API con el administrador
+copiado. Los recursos de ensayo quedan detenidos y sus volúmenes se conservan.
+El resultado privado queda bajo `backups/restore-tests/FECHA-ID/result.json`.
+
+### Recuperar el servicio ante un fallo
+
+1. Detener las escrituras y diagnosticar salud, espacio, certificados y montajes.
+   Si solo falló un proceso, iniciar su contenedor existente; no restaurar ni
+   reinicializar una base sana.
+2. Elegir un bundle completo, ejecutar `verify` y **realmente** `restore-test`.
+   Revisar su resultado y el commit/imágenes del manifiesto.
+3. Para una pérdida de almacenamiento, reconstruir en **nuevos** volúmenes y una
+   instalación separada: restaurar globales antes de los dumps `--create`, con
+   `ON_ERROR_STOP`/`--exit-on-error`, siguiendo el procedimiento del ensayo.
+   Restaurar H2 solo con Metabase detenido y con la misma imagen antes de pensar
+   en actualizarlo. No copiar archivos H2 abiertos.
+4. Recuperar configuración privada, TLS y la política de claves indicada abajo.
+   Adaptar rutas, red y `pg_hba.conf` al destino: la configuración PostgreSQL
+   archivada es referencia, no se aplica ciegamente. Nunca dar a Metabase acceso
+   a Identity. No promover automáticamente los recursos de prueba; retirar el
+   rol/base temporales de validación en una recuperación definitiva.
+5. Solo con autorización del operador, preparar fuera de Git un override Compose
+   que apunte a los volúmenes recuperados y detener los servicios anteriores para
+   la conmutación. Conservar los volúmenes originales para reversión. Recrear
+   Metabase con su volumen recuperado, entorno privado y puerto **127.0.0.1:3001**;
+   no forma parte del Compose de la aplicación.
+6. Comprobar salud, cantidades/relaciones, Identity, auditoría, permisos del lector
+   y dashboards antes de abrir acceso. La recuperación de producción/local
+   principal es una operación humana autorizada, no una acción del ensayo.
+
+**Cookies y certificados:** restaurar las mismas claves Data Protection y la
+misma aplicación permite descifrar cookies todavía vigentes si coinciden usuario
+y estampa. Un respaldo anterior puede preceder a un logout o cambio de permisos:
+para una recuperación de desastre es preferible invalidar todas las sesiones,
+seleccionando un **nuevo** volumen privado de claves para todas las réplicas,
+sin borrar el anterior ni modificar contraseñas/hashes de usuarios. Requiere
+reinicio y nuevo login/CSRF. No rotar claves como supuesto arreglo de un error.
+El certificado local puede regenerarse si expiró o se perdió, volver a confiarse
+en macOS y reiniciar solo frontend; TLS y las claves de cookies son independientes.
+
+### Retención y programación optativa en macOS
+
+Propuesta: 7 diarios, 4 semanales y 3 mensuales, más un respaldo antes de cada
+cambio de esquema y antes de la defensa universitaria. **No hay eliminación
+automática**: revisar espacio y autorizar cualquier depuración manual.
+
+Puede prepararse un LaunchAgent con `ProgramArguments` = ruta absoluta de Node,
+ruta absoluta de `scripts/recovery.mjs`, `backup`, `--allow-service-pause`;
+`WorkingDirectory` = este repositorio; `StartCalendarInterval` = hora/minuto de
+una ventana sin usuarios; `Umask` = 63 (077 octal). Sus archivos y logs deben ser
+privados fuera de Git. Configurar el PATH de Docker explícitamente si launchd no
+lo hereda. **No se instaló ni habilitó ninguna tarea permanente**; requiere
+autorización y Docker Desktop disponible bajo la sesión del operador.
+
+Errores comunes: 401 implica sesión ausente/vencida; 403, permiso insuficiente;
+400 CSRF requiere recargar y obtener token, no desactivar protección. Si falla
+TLS, revisar vencimiento/confianza y montajes. Si falta una migración, detener y
+pedir autorización; no migrar automáticamente. Si un respaldo falla, conservar
+su `.partial`, revisar la etapa informada, espacio/permisos y salud de servicios,
+corregir la causa y generar otro. No declarar recuperación por un simple dump.
+
+---
+
 ## Seguridad funcional — Bloque 6C
 
 El acceso actual utiliza ASP.NET Core Identity. No hay cuentas ni contraseñas
@@ -66,7 +231,8 @@ docker compose exec backend dotnet AgileTalent360.WebApi.dll --bootstrap-admin
 Solicita usuario, correo, nombre y contraseña sin eco (mínimo 14 caracteres, con
 mayúscula, minúscula, número y símbolo). No pasar contraseñas como argumentos.
 Rechaza una segunda inicialización y no abre HTTP ni envía correos. Administrar
-las demás cuentas desde **Usuarios**. No usar credenciales reales en demos.
+las demás cuentas desde **Usuarios**. No publicar credenciales ni utilizar cuentas
+reales en pruebas automatizadas.
 
 ### Pruebas
 
@@ -158,9 +324,9 @@ agile-talent-360/
 
 Esta opción levanta PostgreSQL, la API ASP.NET Core y el Frontend Nginx de forma integrada y aislada.
 
-1. **Configurar el archivo de entorno:**
+1. **Configurar el archivo de entorno solo en una instalación nueva:**
    ```bash
-   cp .env.example .env
+   test -e .env || (umask 077; cp .env.example .env)
    ```
 
 2. **Preparar TLS según Bloque 6C e iniciar los servicios** (con esquema autorizado):
@@ -183,7 +349,7 @@ Esta opción levanta PostgreSQL, la API ASP.NET Core y el Frontend Nginx de form
 5. **Detener el sistema:**
    ```bash
    # Detener contenedores manteniendo los datos intactos
-   docker compose down
+   docker compose stop
 
    ```
 

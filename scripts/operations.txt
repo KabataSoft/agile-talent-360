@@ -1,0 +1,141 @@
+Block6D - respaldo y ensayo manual de recuperación
+
+Interfaz (desde el repositorio principal):
+  node scripts/recovery.mjs --help
+  node scripts/recovery.mjs backup --allow-service-pause
+  node scripts/recovery.mjs backup --allow-service-pause --env-file /ruta/privada/.env
+  node scripts/recovery.mjs list
+  node scripts/recovery.mjs verify /ruta/absoluta/BACKUP
+  node scripts/recovery.mjs restore-test /ruta/absoluta/BACKUP
+  node --test scripts/recovery.test.mjs
+
+--root admite una ruta absoluta bajo HOME, fuera de cualquier repositorio,
+sin enlaces ni ancestros escribibles por terceros. No usar Public/Shared/Sites,
+directorios temporales, webroot, carpetas compartidas ni almacenamiento público.
+Raíz predeterminada: ~/.local/share/agile-talent360/backups (0700).
+Env predeterminado: .env local del repositorio; debe estar ignorado y no versionado.
+También se admite --env-file fuera de Git. Debe ser propio, regular,
+0600 y sin enlaces. Este archivo debe corresponder al despliegue:
+se preserva íntegro, pero no se interpreta ni se imprimen valores.
+Todos los archivos de respaldo y reportes son 0600; directorios 0700.
+
+Precondiciones:
+  Node >=20 y Docker local por socket Unix. Acceso autorizado al daemon.
+  Espacio suficiente para archivos, copia lógica y copias de ensayo.
+  Imágenes locales exactas (no se descarga ni sustituye ninguna):
+    PostgreSQL sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    Metabase   sha256:f8dbde1aa67b525ed64637f1903a79c9320319360a9d7a3b995d68b8c0f3c2bb
+  Contenedores: agile_talent_db/api/web y metabase-taller4.
+  PostgreSQL 16, usuario administrativo agile_admin, agile_talent_360_db y
+  postgres; se descubren y respaldan TODAS las bases no plantilla adicionales.
+  Acceso local psql/pg_dump por socket dentro del contenedor PostgreSQL.
+  metabase_reader ya aprovisionado, sin modificarlo ni iniciar sesión con él.
+  TLS bind solo lectura en ~/.config/agile-talent360/tls.
+  DP y H2 deben ser volúmenes nombrados; sus nombres reales se inspeccionan.
+  H2: MB_DB_FILE=/metabase-data/metabase.db; jar /app/metabase.jar. Se descubre
+  el archivo .mv.db en el tar frío, incluido el formato metabase.db/metabase.db.
+  No se admiten tablespaces personalizados, bases sin conexiones ni nombres
+  reservados para bootstrap/validación. No ejecutar otros escritores, cambios
+  DDL, rotaciones TLS/roles o automatizaciones durante la captura.
+
+Efectos operativos:
+  backup REQUIERE --allow-service-pause. Detiene primero API y después Metabase,
+  solo si estaban ejecutándose. Confirma la detención, captura H2 frío, DP, TLS,
+  globales y dumps lógicos PostgreSQL. PostgreSQL y frontend siguen activos;
+  la API queda indisponible durante esta ventana. No se copia PGDATA en vivo.
+  Reinicia y espera salud de SOLO los servicios originalmente activos, incluso
+  ante error, SIGINT o SIGTERM. Jamás SIGKILL: ningún programa puede recuperarse
+  de SIGKILL, caída del host/daemon o falta de permisos; revisar salud manualmente.
+  La salida falla si no puede confirmar recuperación de salud.
+  Si el dump falla, no se declara éxito ni se publican respaldos completos.
+  Directorios .partial se conservan; COMPLETE existe solo al finalizar captura,
+  reinicios, comprobación de archivos y lectura oficial pg_restore --list.
+  No hay sobrescritura, borrado de respaldos/volúmenes ni retención automática.
+  Un bloqueo exclusivo en ~/.local/share/agile-talent360/backup.lock impide
+  capturas simultáneas, incluso con distintos --root. Si queda tras una caída,
+  revisar owner.json/PID y la salud de API/Metabase; retirarlo manualmente solo
+  después de comprobar que no existe un respaldo activo. No se rompe por edad.
+
+Contenido confidencial:
+  H2/DP/TLS tar, .env, compose/Dockerfiles/nginx, locks/versiones/proyectos,
+  inspecciones completas de contenedores e imágenes, configuración PostgreSQL,
+  código de estas herramientas y consultas SQL, globales pg_dumpall oficiales
+  (incluyen hashes de contraseñas), dumps -Fc de cada base, esquema normalizado,
+  huellas por tabla (incluidas auditoría, siete Identity e historial EF),
+  estados de secuencias, restricciones y metadata/hashes de roles.
+  manifest.json registra HEAD/dirty, fechas, versiones/imágenes, montajes y
+  artefactos. SHA256SUMS también cubre manifest; COMPLETE fija ambas sumas.
+  TODO es privado, incluso manifiestos, globales, metadatos y huellas.
+  MD5 es solo huella determinista de contenido; SHA-256 verifica los archivos.
+  Las sumas NO autentican un respaldo adversarial: usar únicamente bundles
+  confiables, pues SQL/dumps se ejecutan dentro de contenedores aislados.
+  Proteger una copia externa/offline con cifrado y acceso restringido por
+  procedimientos independientes; esta herramienta NO cifra ni replica.
+
+Verificación:
+  verify/list comprueban marcadores, inventario exacto, rutas relativas,
+  permisos/propietario, SHA-256 y estructura tar. Se rechazan todos los enlaces,
+  dispositivos, sparse, GNU longname y PAX; solo archivos/directorios ustar.
+  Nombres demasiado largos o TLS basado en symlinks requieren otro formato o
+  una copia regular privada preparada por el operador: no se desreferencian.
+  verify además interpreta cada dump con pg_restore --list de la imagen exacta.
+  list no requiere daemon; verifica integridad local, no ejecuta pg_restore.
+
+Ensayo de restauración:
+  Primero verifica completamente el bundle y cada catálogo pg_restore.
+  Crea únicamente recursos nuevos con nombres aleatorios y etiqueta
+  agile-talent360.recovery. Red none, sin puertos publicados, sin binds.
+  Todos los volúmenes persistentes son nuevos, nombrados y etiquetados; se
+  sombrean VOLUME implícitos de imágenes con tmpfs para evitar anónimos.
+  Bootstrap identity_preflight_owner (ausente del origen), contraseña aleatoria
+  fuerte transmitida por variable heredada, base agile_restore_validation.
+  Se elimina SOLO postgres recién creado por initdb en el contenedor nuevo
+  tras validar nombre/etiqueta/red/montajes. Se restauran globales ON_ERROR_STOP,
+  luego cada base --create --exit-on-error, preservando propietario y ACL.
+  No se reaplican postgresql.conf/pg_hba/pg_ident/auto.conf: podrían romper el
+  aislamiento. Estos archivos quedan disponibles para reconstrucción manual.
+  Se comparan todas las huellas, secuencias, restricciones (convalidated),
+  bases, esquema/propietarios/ACL/default privileges y roles/hashes/membresías.
+  PostgreSQL puede reescribir coerciones de arrays al restaurar: el esquema SQL
+  original se analiza de nuevo en bases de referencia nuevas del mismo servidor
+  aislado; se comparan las definiciones canónicas, sin ignorar restricciones.
+  Solo se excluye el bootstrap nuevo; el grantor inicial de membresías entre
+  roles pg_* se normaliza al propietario de initdb, que necesariamente difiere.
+  SET ROLE metabase_reader valida SELECT de negocio, denegación de SELECT de
+  TODAS las tablas Identity y denegación de escrituras/privilegios de negocio,
+  incluyendo privilegios de columna. No se toca ninguna cuenta del origen.
+  DP/TLS/H2 se extraen a nuevos volúmenes y se compara cada byte, modo, UID/GID.
+  H2 se abre DOS veces en la misma imagen/jar Metabase con org.h2.tools.Shell,
+  ACCESS_MODE_DATA=r;IFEXISTS=TRUE, volumen solo lectura y red none. Usuario/
+  contraseña H2 llegan por stdin, nunca por argumentos. Se registran solamente
+  conteos de REPORT_CARD, REPORT_DASHBOARD, COLLECTION, METABASE_DATABASE,
+  CORE_USER; se comparan al reabrir y se confirma que H2 sigue byte-idéntico.
+  También se confirma que todas las conexiones PostgreSQL guardadas utilizan
+  metabase_reader, sin imprimir detalles ni secretos de conexión.
+  Después de la comparación byte a byte se arranca Metabase con el H2 restaurado,
+  siempre en red none y sin puertos. Se comprueba su salud HTTP desde dentro,
+  se detiene limpiamente y se comparan otra vez los cinco conteos. Las conexiones
+  guardadas no pueden alcanzar el origen ni Internet. El arranque puede cambiar
+  metadatos operativos del H2 clonado; la igualdad byte a byte es previa al arranque.
+  No se arranca API/Identity ni se utiliza un administrador real contra las copias.
+  Todos los contenedores nuevos se detienen en finally aun si el ensayo falla.
+  Los volúmenes y contenedores se conservan; no hay borrado automático.
+  ROOT/restore-tests/FECHA/result.json contiene recursos, conteos y comprobaciones
+  sin credenciales. Un ensayo fallido queda bajo .partial con estado parcial.
+  Los tar recapturados del ensayo también son secretos y quedan privados.
+
+Límites y validación:
+  No es restauración en producción ni reemplaza un ensayo humano de desastre.
+  No gestiona cuentas reales, migraciones, Git commits ni containers existentes.
+  Es preciso evaluar claves DataProtection/TLS y configuración antes de cualquier
+  recuperación productiva; no ejecutar un clon de la API con el hash real.
+  Las huellas usan UTC, serialización JSONB, identificadores calificados y
+  orden COLLATE C. string_agg de PostgreSQL limita cada tabla a ~1 GB de hashes
+  agregados; si se supera, falla explícitamente (no omite tablas).
+  Se comparan estados antes/después de cada dump; otros escritores quedan fuera
+  de la pausa API/Metabase y deben detenerse operacionalmente antes de ejecutar.
+  No se incluyen binarios de imágenes ni todo el repositorio: conservar Git
+  HEAD/dirty correspondiente e imágenes exactas en un registro offline confiable.
+  Las pruebas nativas son puras/locales: nunca ejecutan respaldos reales, paran
+  servicios ni crean recursos Docker. El operador debe ejecutar verify y
+  restore-test reales antes de aceptar la recuperabilidad del despliegue.
