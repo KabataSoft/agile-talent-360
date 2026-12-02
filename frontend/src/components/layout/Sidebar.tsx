@@ -442,14 +442,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#090A1A]/85 backdrop-blur-md border border-[#1E2849]/50 hover:bg-white/5 transition-colors cursor-pointer select-none">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#7C3AED] to-[#4F46E5] text-white font-bold text-xs flex items-center justify-center shadow-sm">
-                JM
+                SA
               </div>
               <div className="text-left">
                 <p className="text-xs font-semibold text-white leading-tight">
-                  Juan Martínez
+                  Sesión local
                 </p>
                 <p className="text-[10px] text-slate-400 leading-tight">
-                  Administrador
+                  Sin autenticación individual
                 </p>
               </div>
             </div>

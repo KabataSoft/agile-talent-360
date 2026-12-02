@@ -35,6 +35,7 @@ builder.Services.AddScoped<IClientDecisionManagementService, ClientDecisionManag
 builder.Services.AddScoped<IErpManagementService, ErpManagementService>();
 builder.Services.AddScoped<IHomeDashboardService, HomeDashboardService>();
 builder.Services.AddScoped<IManagementReportService, ManagementReportService>();
+builder.Services.AddScoped<IAuditQueryService, AuditQueryService>();
 
 // Configuración de CORS
 builder.Services.AddCors(options =>

@@ -77,7 +77,7 @@ public class Block6BReportsTests
         var dashboardService = new HomeDashboardService(db, erpService, interviewService, decisionService);
         var reportService = new ManagementReportService(db, erpService, interviewService, decisionService);
 
-        var controller = new ReportsController(reportService)
+        var controller = new ReportsController(reportService, auditService, db)
         {
             ControllerContext = new ControllerContext
             {

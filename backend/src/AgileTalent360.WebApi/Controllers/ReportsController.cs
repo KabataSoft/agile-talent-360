@@ -1,3 +1,5 @@
+using System.Text.Json;
+using AgileTalent360.WebApi.Data;
 using AgileTalent360.WebApi.DTOs.Reports;
 using AgileTalent360.WebApi.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -14,10 +16,17 @@ namespace AgileTalent360.WebApi.Controllers;
 public sealed class ReportsController : ControllerBase
 {
     private readonly IManagementReportService _reportService;
+    private readonly IAuditService _auditService;
+    private readonly ApplicationDbContext _dbContext;
 
-    public ReportsController(IManagementReportService reportService)
+    public ReportsController(
+        IManagementReportService reportService,
+        IAuditService auditService,
+        ApplicationDbContext dbContext)
     {
         _reportService = reportService;
+        _auditService = auditService;
+        _dbContext = dbContext;
     }
 
     [HttpGet("catalog")]
@@ -132,11 +141,54 @@ public sealed class ReportsController : ControllerBase
             var csv = await _reportService.ExportReportCsvAsync(reportKey, query, cancellationToken);
             Response.Headers["X-Export-Row-Count"] = csv.ExportedRowsCount.ToString();
             Response.Headers["X-Export-Truncated"] = csv.IsTruncatedByLimit ? "true" : "false";
+
+            // Auditoría de la exportación: quién, cuándo, qué reporte y qué filtros utilizó.
+            // No se copia el contenido exportado (filas/columnas) al registro de auditoría.
+            _auditService.StageEvent(
+                module: "Reportes",
+                entityName: "CsvExport",
+                entityId: reportKey,
+                action: "Export",
+                details: BuildExportAuditDetails(query, csv.ExportedRowsCount, csv.IsTruncatedByLimit),
+                result: "Success");
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
             return File(csv.ContentBytes, csv.ContentType, csv.FileName);
         }
         catch (ArgumentException ex)
         {
+            _auditService.StageEvent(
+                module: "Reportes",
+                entityName: "CsvExport",
+                entityId: reportKey,
+                action: "Export",
+                details: $"Intento de exportación rechazado por filtros inválidos: {ex.Message}",
+                result: "Failed");
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
             return BadRequest(new { code = "INVALID_REPORT_EXPORT_REQUEST", message = ex.Message });
         }
+    }
+
+    private static string BuildExportAuditDetails(ReportQueryParametersDto query, int exportedRowsCount, bool isTruncated)
+    {
+        var filters = new
+        {
+            search = query.Search,
+            clientId = query.ClientId,
+            serviceId = query.ServiceId,
+            contractId = query.ContractId,
+            jobPositionId = query.JobPositionId,
+            responsible = query.Responsible,
+            status = query.Status,
+            priority = query.Priority,
+            currency = query.Currency,
+            dateFrom = query.DateFrom,
+            dateTo = query.DateTo,
+            exportedRowsCount,
+            isTruncated
+        };
+
+        return JsonSerializer.Serialize(filters);
     }
 }
