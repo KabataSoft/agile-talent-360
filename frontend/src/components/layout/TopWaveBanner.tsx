@@ -45,6 +45,17 @@ export const TopWaveBanner: React.FC<TopWaveBannerProps> = ({
 
   const isHealthy = health?.status === 'Healthy' && health?.database.connected === true;
 
+  const currentCostaRicaDateLabel = React.useMemo(() => {
+    const raw = new Intl.DateTimeFormat('es-CR', {
+      timeZone: 'America/Costa_Rica',
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date());
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  }, []);
+
   // Transformación combinada con parallax suave
   const parallaxTransform = prefersReducedMotion ? 'none' : `translate3d(0, ${scrollY}px, 0)`;
 
@@ -196,13 +207,13 @@ export const TopWaveBanner: React.FC<TopWaveBannerProps> = ({
       {/* Saludo y Título del Módulo Principal */}
       <div className="relative z-10 max-w-3xl">
         <p className="text-xs text-slate-300/90 font-medium mb-1 tracking-wide">
-          Jue, 28 de noviembre
+          {currentCostaRicaDateLabel} · Hora de Costa Rica
         </p>
         <h1 className="text-3xl lg:text-4xl font-extrabold text-white tracking-tight">
-          Hola, Juan
+          Agile Talent 360
         </h1>
         <p className="text-xs lg:text-sm text-slate-300/80 font-normal mt-1">
-          Gestión integral de talento, procesos y servicios
+          Gestión integral comercial, operativa, reclutamiento BPM y control económico ERP
         </p>
       </div>
     </div>

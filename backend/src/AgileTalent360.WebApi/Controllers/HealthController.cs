@@ -44,6 +44,7 @@ public class HealthController : ControllerBase
             Modules = new Dictionary<string, string>
             {
                 { "Core / Health", "Activo (Fase 1)" },
+                { "Dashboard Gerencial de Inicio", "Activo (Bloque 6A)" },
                 { "Auditoría Transaccional", "Activo (Inmutable)" },
                 { "CRM (Clientes, Oportunidades y Contratos)", "Activo (Bloques 2A, 2B y 3A)" },
                 { "Servicios Contratados y Activación Operativa", "Activo (Bloque 3B)" },

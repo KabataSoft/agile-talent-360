@@ -52,6 +52,14 @@ public class ErpController : ControllerBase
         return Ok(overview);
     }
 
+    [HttpGet("executive-indicators")]
+    public async Task<ActionResult<ErpExecutiveIndicatorsDto>> GetExecutiveIndicators(
+        CancellationToken cancellationToken = default)
+    {
+        var indicators = await _erpService.GetExecutiveIndicatorsAsync(cancellationToken);
+        return Ok(indicators);
+    }
+
     [HttpGet("revenues")]
     public async Task<ActionResult<ErpRevenuesListResponseDto>> GetRevenues(
         [FromQuery] string? search,

@@ -44,12 +44,11 @@ export async function fetchHealthCheck(): Promise<HealthCheckData> {
       },
       modules: {
         'Core / Health': 'Inactivo (Verificar contenedor API o backend local)',
-        'Auditoría Base': 'Inactivo',
-        'CRM': 'Planificado (Fase 2)',
-        'Reclutamiento': 'Planificado (Fase 2)',
-        'BPM': 'Planificado (Fase 3)',
-        'ERP Ligero': 'Planificado (Fase 3)',
-        'Dashboard': 'Activo con datos sintéticos locales'
+        'Dashboard Gerencial de Inicio': 'Indisponible (Requiere conexión activa con PostgreSQL)',
+        'Auditoría Transaccional': 'Inactivo',
+        'CRM': 'Indisponible sin API',
+        'Reclutamiento y BPM': 'Indisponible sin API',
+        'Operación ERP': 'Indisponible sin API',
       }
     };
   }

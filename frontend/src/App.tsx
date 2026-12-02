@@ -14,6 +14,7 @@ import { ErpPage } from './pages/ErpPage';
 import { AuditPage } from './pages/AuditPage';
 import { EmptyModuleState } from './components/common/EmptyModuleState';
 import { ModuleId } from './types/navigation';
+import { DashboardEntityTargetType } from './types/dashboard';
 import { HealthCheckData } from './types/health';
 import { fetchHealthCheck } from './services/api';
 
@@ -148,10 +149,71 @@ export const App: React.FC = () => {
     setCurrentModule('erp');
   }, []);
 
+  const handleDashboardEntityNavigation = useCallback(
+    (
+      module: ModuleId,
+      entityType?: DashboardEntityTargetType | null,
+      entityId?: number | null
+    ) => {
+      if (entityType && entityId && entityId > 0) {
+        switch (entityType) {
+          case 'client':
+            navigateToClient(entityId);
+            return;
+          case 'opportunity':
+            navigateToOpportunity(entityId);
+            return;
+          case 'contract':
+            navigateToContract(entityId);
+            return;
+          case 'activateServiceForContract':
+            navigateToActivateService(entityId);
+            return;
+          case 'service':
+            navigateToServiceDetail(entityId);
+            return;
+          case 'vacancy':
+            navigateToVacancyDetail(entityId);
+            return;
+          case 'candidate':
+            navigateToCandidateDetail(entityId);
+            return;
+          case 'interview':
+            navigateToInterviewDetail(entityId);
+            return;
+          case 'clientDecision':
+            navigateToClientDecisionDetail(entityId);
+            return;
+          case 'erpService':
+            navigateToErpServiceEconomicDetail(entityId);
+            return;
+        }
+      }
+      setCurrentModule(module);
+    },
+    [
+      navigateToActivateService,
+      navigateToCandidateDetail,
+      navigateToClient,
+      navigateToClientDecisionDetail,
+      navigateToContract,
+      navigateToErpServiceEconomicDetail,
+      navigateToInterviewDetail,
+      navigateToOpportunity,
+      navigateToServiceDetail,
+      navigateToVacancyDetail,
+    ]
+  );
+
   const renderModuleContent = () => {
     switch (currentModule) {
       case 'inicio':
-        return <DashboardPage onNavigateToModule={setCurrentModule} />;
+        return (
+          <DashboardPage
+            onNavigateToModule={setCurrentModule}
+            onNavigateToEntity={handleDashboardEntityNavigation}
+          />
+        );
       case 'crm':
         return (
           <CrmPage
@@ -315,7 +377,12 @@ export const App: React.FC = () => {
       case 'auditoria':
         return <AuditPage />;
       default:
-        return <DashboardPage onNavigateToModule={setCurrentModule} />;
+        return (
+          <DashboardPage
+            onNavigateToModule={setCurrentModule}
+            onNavigateToEntity={handleDashboardEntityNavigation}
+          />
+        );
     }
   };
 

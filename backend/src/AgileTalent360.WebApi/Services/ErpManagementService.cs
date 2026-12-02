@@ -75,6 +75,9 @@ public interface IErpManagementService
         long costId,
         RectifyServiceCostRequestDto request,
         CancellationToken cancellationToken = default);
+
+    Task<ErpExecutiveIndicatorsDto> GetExecutiveIndicatorsAsync(
+        CancellationToken cancellationToken = default);
 }
 
 public sealed partial class ErpManagementService : IErpManagementService
@@ -521,6 +524,43 @@ public sealed partial class ErpManagementService : IErpManagementService
             ExecutiveIndicators = executiveIndicators,
             AvailableResponsibles = availableResponsibles
         };
+    }
+
+    public async Task<ErpExecutiveIndicatorsDto> GetExecutiveIndicatorsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var allAcceptedContracts = await _dbContext.Contracts
+            .AsNoTracking()
+            .Include(c => c.Client)
+            .Where(c => c.IsAccepted && c.Status == ContractStatuses.Aceptado)
+            .ToListAsync(cancellationToken);
+
+        var allServices = await _dbContext.Services
+            .AsNoTracking()
+            .Include(s => s.Client)
+            .Include(s => s.Opportunity)
+            .Include(s => s.Contract)
+            .Include(s => s.ServiceCatalogItem)
+            .Include(s => s.JobPositions)
+            .OrderByDescending(s => s.Id)
+            .ToListAsync(cancellationToken);
+
+        var allRevenues = await _dbContext.ServiceRevenueEntries
+            .AsNoTracking()
+            .Include(r => r.AdjustmentOfRevenueEntry)
+            .ToListAsync(cancellationToken);
+
+        var allCosts = await _dbContext.ServiceCostEntries
+            .AsNoTracking()
+            .Include(c => c.AdjustmentOfCostEntry)
+            .ToListAsync(cancellationToken);
+
+        return await BuildExecutiveIndicatorsAsync(
+            allAcceptedContracts,
+            allServices,
+            allRevenues,
+            allCosts,
+            cancellationToken);
     }
 
     public async Task<ErpRevenuesListResponseDto> GetRevenuesAsync(

@@ -38,7 +38,7 @@ public class SystemInfoController : ControllerBase
             Country = _config["SystemInfo:Country"] ?? "Costa Rica",
             Version = _config["SystemInfo:Version"] ?? "1.1.0-fase2-bloque1",
             Environment = _config["SystemInfo:Environment"] ?? "Development",
-            Phase = "Bloque 5: Operación ERP (Ingresos, Costos, Rentabilidad e Indicadores Gerenciales)",
+            Phase = "Bloque 6A: Dashboard de Inicio con Indicadores Reales e Integración Gerencial",
             DefaultCurrency = CurrencyCodes.Default,
             SupportedCurrencies = CurrencyCodes.Supported,
             ServerTimeUtc = nowUtc.ToString("o"),
@@ -46,7 +46,7 @@ public class SystemInfoController : ControllerBase
             AuthenticationStatus = "No habilitada aún (Operador Local Sin Autenticar - Protección Temporal de Escritura Demo)",
             Modules = new[]
             {
-                new { Id = "dashboard", Name = "Dashboard Corporativo", Status = "Activo", Description = "Métricas y KPIs iniciales para gerencia y reclutamiento." },
+                new { Id = "dashboard", Name = "Dashboard Gerencial de Inicio", Status = "Activo (Bloque 6A)", Description = "Resumen ejecutivo conectado en vivo a PostgreSQL (Comercial, Servicios, Talento, BPM, Economía ERP y Atención Requerida)." },
                 new { Id = "crm", Name = "CRM (Clientes, Oportunidades y Contratos)", Status = "Activo (Bloques 2A, 2B y 3A)", Description = "Gestión real de clientes, contactos, embudo Kanban y formalización contractual." },
                 new { Id = "services", Name = "Servicios Contratados y Activación Operativa", Status = "Activo (Bloque 3B)", Description = "Activación controlada desde contratos aceptados, seguimiento de estados y responsable operativo." },
                 new { Id = "recruitment", Name = "Reclutamiento, Entrevistas y Decisiones Cliente", Status = "Activo (Bloques 4A, 4B, 4C.1 y 4C.2)", Description = "Vacantes, candidatos, postulaciones multi-vacante, entrevistas, presentación de finalistas, decisiones formales del cliente y seguimiento BPM." },
